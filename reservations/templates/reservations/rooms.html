@@ -1,0 +1,86 @@
+{% extends "reservations/base.html" %}
+{% load eaglespace %}
+{% block title %}Rooms{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <div>
+    <div class="eyebrow">Room directory</div>
+    <h1>{{ total }} rooms across the Loyola Schools</h1>
+    <p>Pick a room to see its day, or filter by building and size. Rooms are listed A–Z by walking the directory tree in order.</p>
+  </div>
+</div>
+
+<section class="card" style="margin-bottom: 20px">
+  <div class="card__body">
+    <form method="get" class="filters">
+      <div class="field field--grow">
+        <label for="q">Room code or name</label>
+        <input class="input" id="q" name="q" value="{{ query }}" placeholder="e.g. CTC 102, Escaler, SOM 111">
+      </div>
+      <div class="field">
+        <label for="building">Building</label>
+        <select class="input" id="building" name="building">
+          <option value="">All buildings</option>
+          {% for b in buildings %}<option value="{{ b }}" {% if b == building %}selected{% endif %}>{{ b }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="field" style="min-width: 120px">
+        <label for="min">At least</label>
+        <input class="input" id="min" name="min" type="number" min="0" value="{{ min_capacity }}" placeholder="seats">
+      </div>
+      <button class="btn" type="submit">{% icon 'search' 16 %} Find rooms</button>
+      {% if query or building or min_capacity %}<a class="btn btn--ghost" href="{% url 'rooms' %}">Clear</a>{% endif %}
+    </form>
+  </div>
+</section>
+
+{% if query %}
+  <div class="lookup">
+    {% icon 'sparkle' 20 %}
+    <div>
+      {% if exact %}
+        <strong>Exact match: {{ exact.label }}</strong> — found by the binary search tree in {{ lookup.1 }} comparison{{ lookup.1|pluralize }}
+        (tree height {{ tree_height }} for {{ total }} rooms).
+      {% else %}
+        <strong>No room is called “{{ query }}”.</strong> The tree search stopped after {{ lookup.1 }} comparison{{ lookup.1|pluralize }}.
+        The list below shows partial matches instead.
+      {% endif %}
+    </div>
+    {% if exact %}<a class="btn btn--sm" href="{% url 'room_schedule' exact.code %}" style="margin-left:auto">Open schedule</a>{% endif %}
+  </div>
+{% endif %}
+
+<section class="card">
+  <div class="table-wrap">
+    <table class="table">
+      <thead>
+        <tr><th>Room</th><th>Building</th><th>Type</th><th>Capacity</th><th>Aircon</th><th></th></tr>
+      </thead>
+      <tbody>
+        {% for room in rooms %}
+          <tr>
+            <td><a class="room-name" href="{% url 'room_schedule' room.code %}">{{ room.code }}{% if room.name != room.code %}<small>{{ room.name }}</small>{% endif %}</a></td>
+            <td>{{ room.building }}</td>
+            <td class="muted">{{ room.room_type }}</td>
+            <td>
+              <span class="capacity">
+                <span class="capacity__bar"><span style="width: {% if room.capacity > scale %}100{% else %}{% widthratio room.capacity scale 100 %}{% endif %}%"></span></span>
+                {{ room.capacity }}
+              </span>
+            </td>
+            <td>{% if room.aircon %}<span class="badge badge--blue">Aircon</span>{% else %}<span class="muted">—</span>{% endif %}</td>
+            <td class="num nowrap">
+              <a class="btn btn--secondary btn--sm" href="{% url 'room_schedule' room.code %}">Schedule</a>
+              <a class="btn btn--sm" href="{% url 'book' %}?room={{ room.code|urlencode }}">Book</a>
+            </td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="6"><div class="empty"><strong>No rooms match.</strong>Try a smaller size or another building.</div></td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div class="card__foot">{{ rooms|length }} of {{ total }} rooms shown.</div>
+</section>
+{% endblock %}

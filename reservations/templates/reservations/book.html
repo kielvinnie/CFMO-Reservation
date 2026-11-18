@@ -1,0 +1,62 @@
+{% extends "reservations/base.html" %}
+{% load eaglespace %}
+{% block title %}Book a room{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <div>
+    <div class="eyebrow">New reservation</div>
+    <h1>Book a room</h1>
+    <p>Fill in the details below. EagleSpace checks the CFMO rules, then looks for a clash before confirming.</p>
+  </div>
+</div>
+
+<div class="grid grid--form">
+  <form method="post" class="card" novalidate>
+    {% csrf_token %}
+    <div class="card__body" style="padding-top: 22px">
+      {% if form.non_field_errors %}
+        <div class="alert alert--error" style="margin-bottom: 18px">{% icon 'alert' 18 %}<span>{% for e in form.non_field_errors %}{{ e }} {% endfor %}</span></div>
+      {% elif form.errors %}
+        <div class="alert alert--error" style="margin-bottom: 18px">{% icon 'alert' 18 %}<span>Please fix the highlighted field{{ form.errors|length|pluralize }} below.</span></div>
+      {% endif %}
+
+      <div class="form-grid">
+        {% include "reservations/_field.html" with field=form.room full=True %}
+        {% include "reservations/_field.html" with field=form.date hint="At least 3 clear working days ahead, at most 1 month." %}
+        {% include "reservations/_field.html" with field=form.participants %}
+        {% include "reservations/_field.html" with field=form.start hint="Between 7:30 AM and 9:00 PM, in 30-minute steps." %}
+        {% include "reservations/_field.html" with field=form.end %}
+        {% if is_admin %}
+          {% include "reservations/_field.html" with field=form.requester hint="As an admin you can book for anyone: type the point person's name." %}
+        {% else %}
+          {% include "reservations/_field.html" with field=form.requester hint="Your name, from your account." %}
+        {% endif %}
+        {% include "reservations/_field.html" with field=form.organization %}
+        {% include "reservations/_field.html" with field=form.purpose %}
+        {% include "reservations/_field.html" with field=form.title %}
+      </div>
+
+      <div class="form-actions">
+        <button class="btn btn--lg" type="submit">{% icon 'check' 18 %} Check and book</button>
+        <a class="btn btn--ghost" href="{% url 'rooms' %}">Browse rooms instead</a>
+      </div>
+    </div>
+  </form>
+
+  <aside class="card">
+    <div class="card__head"><h2>{% icon 'list' 18 %} Booking rules</h2></div>
+    <div class="card__body">
+      <ul class="rules">
+        <li><span class="rule-icon">{% icon 'calendar' 16 %}</span><div><strong>Book 3 working days ahead</strong>Sundays and holidays don't count. The earliest working day today is {{ earliest|date:"D, M j" }}. You can book up to a month ahead.</div></li>
+        <li><span class="rule-icon">{% icon 'clock' 16 %}</span><div><strong>7:30 AM to 9:00 PM</strong>Same-day bookings in 30-minute steps.</div></li>
+        <li><span class="rule-icon">{% icon 'users' 16 %}</span><div><strong>Fit the room</strong>Participants can't exceed the room's capacity.</div></li>
+        <li><span class="rule-icon">{% icon 'x' 16 %}</span><div><strong>No classes in the co-curricular hour</strong>Tuesdays and Fridays, 5:00–6:30 PM.</div></li>
+        <li><span class="rule-icon">{% icon 'building' 16 %}</span><div><strong>Special halls</strong>Escaler Hall, Faura AVR and Ching Tan Room: no regular classes, and at least two-thirds full.</div></li>
+        <li><span class="rule-icon">{% icon 'check' 16 %}</span><div><strong>Back-to-back is fine</strong>A booking may start exactly when another ends.</div></li>
+      </ul>
+    </div>
+    <div class="card__foot">Rules from the CFMO Facilities and Equipment Use Guidelines.</div>
+  </aside>
+</div>
+{% endblock %}

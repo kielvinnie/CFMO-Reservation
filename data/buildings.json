@@ -1,0 +1,26 @@
+{
+  "note": "Campus graph used to suggest the nearest free room. Each edge joins two buildings that are next to each other. These links are approximate: check them against the Loyola Heights campus map and edit this list if needed. Building names must match the 'building' field in rooms.json.",
+  "edges": [
+    ["Sec A", "Sec B"],
+    ["Sec A", "Sec C"],
+    ["Sec B", "Sec C"],
+    ["Sec B", "Sec Field"],
+    ["Sec A", "Faura"],
+    ["Sec C", "Schmitt"],
+    ["Faura", "Schmitt"],
+    ["Sec A", "Foyers"],
+    ["Foyers", "Soc Sci"],
+    ["Soc Sci", "Leong Hall"],
+    ["Leong Hall", "Faber Hall"],
+    ["Faura", "Berchmans"],
+    ["Berchmans", "Kostka"],
+    ["Kostka", "Gonzaga"],
+    ["Gonzaga", "Bellarmine"],
+    ["Bellarmine", "Bellarmine Field"],
+    ["Gonzaga", "MVP"],
+    ["MVP", "Old Comm"],
+    ["Berchmans", "CTC"],
+    ["CTC", "SOM"],
+    ["SOM", "Faber Hall"]
+  ]
+}

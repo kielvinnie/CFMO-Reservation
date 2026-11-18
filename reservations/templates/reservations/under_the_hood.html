@@ -1,0 +1,214 @@
+{% extends "reservations/base.html" %}
+{% load eaglespace %}
+{% block title %}Under the Hood{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <div>
+    <div class="eyebrow">Under the Hood</div>
+    <h1>The data structures, live</h1>
+    <p>Everything on this page is read from the structures EagleSpace is running right now. Book, cancel or search in another tab, then refresh to watch them change.</p>
+  </div>
+</div>
+
+{% with m=metrics %}
+<section class="card" style="margin-bottom: 8px">
+  <div class="card__head"><h2>{% icon 'sparkle' 18 %} Last operations</h2></div>
+  <div class="card__body">
+    <div class="table-wrap">
+      <table class="table table--compact op-table">
+        <thead><tr><th>Operation</th><th>Algorithm</th><th>What happened</th><th>Cost</th></tr></thead>
+        <tbody>
+          <tr>
+            <td>Conflict check</td><td>Hash lookup, then linear search <span class="muted">(binary search to compare)</span></td>
+            <td>{% if m.conflict %}{{ m.conflict.room }} on {{ m.conflict.date|niceday }}, {{ m.conflict.start|clock }}–{{ m.conflict.end|clock }}: {{ m.conflict.day_size }} booking{{ m.conflict.day_size|pluralize }} that day, {% if m.conflict.conflict %}clash with {{ m.conflict.conflict.ref }}{% else %}no clash{% endif %}{% else %}<span class="muted">No booking attempted yet</span>{% endif %}</td>
+            <td class="nowrap">{% if m.conflict %}{{ m.conflict.linear_comparisons }} linear · {{ m.conflict.binary_comparisons }} binary{% endif %}</td>
+          </tr>
+          <tr>
+            <td>Search</td><td>Linear search</td>
+            <td>{% if m.search %}Searched {{ m.search.0 }}: {{ m.search.2 }} match{{ m.search.2|pluralize:"es" }}{% else %}<span class="muted">No search yet</span>{% endif %}</td>
+            <td class="nowrap">{% if m.search %}{{ m.search.1 }} records checked{% endif %}</td>
+          </tr>
+          <tr>
+            <td>Sort</td><td>{% if m.sort %}{{ m.sort.0 }}{% else %}Merge sort / quicksort{% endif %}</td>
+            <td>{% if m.sort %}{{ m.sort.3 }} records by {{ m.sort.1|lower }}{% else %}<span class="muted">No sort yet</span>{% endif %}</td>
+            <td class="nowrap">{% if m.sort %}{{ m.sort.2 }} comparisons{% endif %}</td>
+          </tr>
+          <tr>
+            <td>Room lookup</td><td>Binary search tree</td>
+            <td>{% if m.room_lookup %}“{{ m.room_lookup.0 }}” {% if m.room_lookup.2 %}found{% else %}not found{% endif %}{% else %}<span class="muted">No lookup yet</span>{% endif %}</td>
+            <td class="nowrap">{% if m.room_lookup %}{{ m.room_lookup.1 }} comparisons{% endif %}</td>
+          </tr>
+          <tr>
+            <td>Upcoming bookings</td><td>Min-heap</td>
+            <td>{% if m.upcoming %}Built a heap of {{ m.upcoming.0 }} and took the top five{% else %}<span class="muted">Open the dashboard first</span>{% endif %}</td>
+            <td class="nowrap">{% if m.upcoming %}{{ m.upcoming.1 }} comparisons{% endif %}</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+{% endwith %}
+
+<div class="section-title"><h2>Proposal structures</h2><span class="badge badge--blue">Required</span></div>
+<div class="grid grid--2">
+  <section class="card">
+    <div class="card__head"><h2>{% icon 'list' 18 %} Dynamic array of reservations</h2></div>
+    <div class="card__body">
+      <div class="metric-row">
+        <div class="metric"><b>{{ array.size }}</b><small>records</small></div>
+        <div class="metric"><b>{{ array.capacity }}</b><small>capacity</small></div>
+        <div class="metric"><b>{{ array.resizes }}</b><small>doublings</small></div>
+      </div>
+      <div class="slots" aria-label="Array slots">
+        {% for used in array.slots %}<i class="{% if not used %}is-free{% endif %}" title="index {{ forloop.counter0 }}"></i>{% endfor %}
+      </div>
+      <p class="muted" style="font-size: 13px; margin-top: 12px">Blue slots hold records; grey ones are reserved space. When it's full, the array doubles and copies everything over (O(n), but rarely), so appending costs O(1) on average. ES-0007 lives at index 6, so lookup by reference is O(1).</p>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="card__head"><h2>{% icon 'layers' 18 %} Hash table: room and date → bookings</h2></div>
+    <div class="card__body">
+      <div class="metric-row">
+        <div class="metric"><b>{{ table.size }}</b><small>room-days</small></div>
+        <div class="metric"><b>{{ table.buckets }}</b><small>buckets</small></div>
+        <div class="metric"><b>{{ table.load }}</b><small>load factor</small></div>
+        <div class="metric"><b>{{ table.longest }}</b><small>longest chain</small></div>
+      </div>
+      <div class="buckets" aria-label="Chain length per bucket">
+        {% for b in buckets %}<i class="{% if not b.length %}is-empty{% endif %}" style="height: {{ b.height }}%" title="bucket {{ b.index }}: {{ b.length }}"></i>{% endfor %}
+      </div>
+      <div class="axis"><span>bucket 0</span><span>chain length per bucket</span><span>{{ table.buckets|add:"-1" }}</span></div>
+      <div class="row" style="margin-top: 12px">
+        {% for s in sample_keys %}<span class="code-chip" title="bucket {{ s.bucket }}">{{ s.key }} → {{ s.k }}</span>{% endfor %}
+      </div>
+      <p class="muted" style="font-size: 13px; margin-top: 12px">Collisions share a bucket in a linked list. The table doubles when it's more than 75% full ({{ table.resizes }} time{{ table.resizes|pluralize }} so far).</p>
+    </div>
+  </section>
+</div>
+
+<div class="section-title"><h2>Supporting structures</h2><span class="badge">From the slides</span></div>
+<div class="grid grid--2">
+  <section class="card">
+    <div class="card__head"><h2>{% icon 'undo' 18 %} Undo stack</h2><span class="badge">{{ undo_size }} action{{ undo_size|pluralize }}</span></div>
+    <div class="card__body">
+      {% if undo_items %}
+        <ul class="stack-list">
+          {% for label in undo_items %}<li><span>{{ label|capfirst }}</span>{% if forloop.first %}<span class="badge badge--blue">top · undone next</span>{% endif %}</li>{% endfor %}
+        </ul>
+      {% else %}
+        <div class="empty" style="padding: 18px"><strong>Empty.</strong>Book or cancel something and it appears here.</div>
+      {% endif %}
+      <p class="muted" style="font-size: 13px; margin-top: 12px">Last in, first out: Undo always reverses the newest action. Push and pop are O(1). The history starts fresh each time the server starts.</p>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="card__head"><h2>{% icon 'queue' 18 %} Waitlist queues</h2></div>
+    <div class="card__body">
+      {% if waitlists %}
+        <div class="stack" style="gap: 14px">
+          {% for room, date, queue in waitlists %}
+            <div>
+              <div style="font-weight: 650; margin-bottom: 6px"><a href="{% url 'room_schedule' room %}?date={{ date }}">{{ room }}</a> · {{ date|niceday }}</div>
+              <div class="queue">
+                <span class="queue__label">Front</span>
+                {% for entry in queue %}<span class="queue__item"><span class="queue__pos">{{ forloop.counter }}</span>{{ entry.request.requester }}</span>{% endfor %}
+                <span class="queue__label">Back</span>
+              </div>
+            </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <div class="empty" style="padding: 18px"><strong>No one is waiting.</strong></div>
+      {% endif %}
+      <p class="muted" style="font-size: 13px; margin-top: 12px">First in, first out, as the CFMO's first-come, first-served rule requires. Enqueue and dequeue are O(1) on a linked list.</p>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="card__head"><h2>{% icon 'clock' 18 %} Min-heap of upcoming bookings</h2><span class="badge">{{ heap_size }} items</span></div>
+    <div class="card__body">
+      <div class="heap-array">
+        {% for cell in heap_cells %}
+          <div class="heap-cell {% if forloop.first %}is-top{% endif %}">
+            <em>[{{ cell.index }}] level {{ cell.level }}</em>
+            <b>{{ cell.r.ref }}</b>
+            <small>{{ cell.r.date|niceday }} {{ cell.r.start|clock }}</small>
+          </div>
+        {% empty %}
+          <div class="empty" style="padding: 18px; width: 100%"><strong>No upcoming bookings.</strong></div>
+        {% endfor %}
+      </div>
+      <p class="muted" style="font-size: 13px; margin-top: 12px">The heap's array (first 15 slots). Each parent is earlier than its children, so the top is always the next booking. Building it is O(n); each pop is O(log n).</p>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="card__head"><h2>{% icon 'door' 18 %} Binary search tree of rooms</h2></div>
+    <div class="card__body">
+      <div class="metric-row">
+        <div class="metric"><b>{{ tree.size }}</b><small>rooms</small></div>
+        <div class="metric"><b>{{ tree.height }}</b><small>height</small></div>
+        <div class="metric"><b>{{ tree.ideal }}</b><small>best possible</small></div>
+      </div>
+      <div class="tree">
+        {% for level in tree.levels %}
+          <div class="tree__level" style="grid-template-columns: repeat({{ level|length }}, minmax(0, 1fr))">
+            {% for room in level %}<span class="tree__node {% if forloop.parentloop.first %}is-root{% endif %} {% if not room %}is-empty{% endif %}" title="{{ room.code }}">{{ room.code|default:"·" }}</span>{% endfor %}
+          </div>
+        {% endfor %}
+      </div>
+      <p class="muted" style="font-size: 13px; margin-top: 12px">Top four levels. Built from the sorted room list with the middle room as the root, so any room is found in at most {{ tree.height }} comparisons.</p>
+    </div>
+  </section>
+
+  <section class="card" style="grid-column: 1 / -1">
+    <div class="card__head">
+      <h2>{% icon 'map' 18 %} Campus graph and breadth-first search</h2>
+      <form method="get" class="row">
+        <label for="from" class="label">Start from</label>
+        <select class="input" id="from" name="from" style="width: auto; min-height: 36px; padding: 6px 10px" onchange="this.form.submit()">
+          {% for b in buildings %}<option value="{{ b }}" {% if b == start_building %}selected{% endif %}>{{ b }}</option>{% endfor %}
+        </select>
+      </form>
+    </div>
+    <div class="card__body">
+      <div class="label" style="margin-bottom: 8px">Visiting order from {{ start_building }} (number = buildings away)</div>
+      <div class="hops">
+        {% for building, hops in bfs %}<span data-hops="{{ hops }}">{{ building }} · {{ hops }}</span>{% endfor %}
+      </div>
+      <div class="label" style="margin: 18px 0 8px">Adjacency list ({{ graph|length }} buildings, {{ graph_edges }} links)</div>
+      <div class="graph-list">
+        {% for node in graph %}<div><b>{{ node.name }}</b><span class="muted">{% for n in node.neighbours %}{{ n }}{% if not forloop.last %}, {% endif %}{% empty %}—{% endfor %}</span></div>{% endfor %}
+      </div>
+      <p class="muted" style="font-size: 13px; margin-top: 12px">When a room is taken, EagleSpace walks this graph in this order to suggest a free room in the nearest building. BFS is O(V + E). Links are approximate; edit data/buildings.json to match the campus map.</p>
+    </div>
+  </section>
+</div>
+
+<div class="section-title"><h2>Complexity at a glance</h2></div>
+<section class="card">
+  <div class="table-wrap">
+    <table class="table table--compact">
+      <thead><tr><th>Structure or algorithm</th><th>Used for</th><th>Time</th><th>Space</th></tr></thead>
+      <tbody>
+        <tr><td>Dynamic array</td><td>All reservation records</td><td><span class="bigO">O(1)</span> index, <span class="bigO">O(1)*</span> append</td><td><span class="bigO">O(n)</span></td></tr>
+        <tr><td>Hash table (chaining)</td><td>Room + date → day's bookings</td><td><span class="bigO">O(1)</span> average, <span class="bigO">O(n)</span> worst</td><td><span class="bigO">O(n + m)</span></td></tr>
+        <tr><td>Linear search</td><td>Search; conflict check over k</td><td><span class="bigO">O(n)</span> / <span class="bigO">O(k)</span></td><td><span class="bigO">O(1)</span></td></tr>
+        <tr><td>Merge sort</td><td>Date/time and room listings</td><td><span class="bigO">O(n log n)</span></td><td><span class="bigO">O(n)</span></td></tr>
+        <tr><td>Binary search</td><td>Next free slot; conflict check comparison</td><td><span class="bigO">O(log k)</span></td><td><span class="bigO">O(1)</span></td></tr>
+        <tr><td>Insertion sort pass</td><td>Keep each room's day in order</td><td><span class="bigO">O(k)</span></td><td><span class="bigO">O(1)</span></td></tr>
+        <tr><td>Quicksort</td><td>Sort by participants</td><td><span class="bigO">O(n log n)</span> avg, <span class="bigO">O(n²)</span> worst</td><td><span class="bigO">O(log n)</span></td></tr>
+        <tr><td>Queue · Stack</td><td>Waitlists · Undo</td><td><span class="bigO">O(1)</span> per operation</td><td><span class="bigO">O(n)</span></td></tr>
+        <tr><td>Min-heap</td><td>Next five bookings</td><td><span class="bigO">O(n)</span> build, <span class="bigO">O(log n)</span> pop</td><td><span class="bigO">O(n)</span></td></tr>
+        <tr><td>Binary search tree</td><td>Room directory</td><td><span class="bigO">O(log r)</span> search (balanced)</td><td><span class="bigO">O(r)</span></td></tr>
+        <tr><td>Graph + BFS</td><td>Nearest free room</td><td><span class="bigO">O(V + E)</span></td><td><span class="bigO">O(V + E)</span></td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="card__foot">n = reservations, k = bookings in one room on one day, m = hash buckets, r = rooms, V/E = buildings/links. * amortised.</div>
+</section>
+{% endblock %}

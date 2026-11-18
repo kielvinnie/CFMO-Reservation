@@ -1,0 +1,97 @@
+{% extends "reservations/base.html" %}
+{% load eaglespace %}
+{% block title %}Dashboard{% endblock %}
+
+{% block content %}
+<section class="hero card--blue">
+  <div>
+    <div class="eyebrow" style="color: var(--blue-200)">{{ today|date:"l, F j, Y" }} · Admin view</div>
+    <h1>Every room, every booking, and who is waiting.</h1>
+    <p>New bookings open {{ earliest|date:"D, M j" }} onward: the CFMO asks for at least 3 clear working days' notice.
+      As an admin you can book for anyone, cancel any reservation and undo the last change.</p>
+  </div>
+  <div class="hero__actions">
+    <a class="btn btn--white btn--lg" href="{% url 'book' %}">{% icon 'plus' 18 %} Book a room</a>
+    <a class="btn btn--outline-light btn--lg" href="{% url 'rooms' %}">{% icon 'door' 18 %} Browse rooms</a>
+  </div>
+</section>
+
+<div class="grid grid--4" style="margin-bottom: 22px">
+  <div class="card stat">
+    <span class="stat__label">{% icon 'check' 16 %} Confirmed bookings</span>
+    <span class="stat__value">{{ confirmed }}</span>
+    <span class="stat__note">{{ cancelled }} cancelled</span>
+  </div>
+  <div class="card stat">
+    <span class="stat__label">{% icon 'calendar' 16 %} Today</span>
+    <span class="stat__value">{{ todays|length }}</span>
+    <span class="stat__note">bookings on {{ today|date:"M j" }}</span>
+  </div>
+  <div class="card stat">
+    <span class="stat__label">{% icon 'door' 16 %} Rooms</span>
+    <span class="stat__value">{{ room_count }}</span>
+    <span class="stat__note">in {{ building_count }} buildings and venues</span>
+  </div>
+  <div class="card stat">
+    <span class="stat__label">{% icon 'queue' 16 %} On waitlists</span>
+    <span class="stat__value">{{ waitlisted }}</span>
+    <span class="stat__note">served first come, first served</span>
+  </div>
+</div>
+
+<div class="grid grid--main">
+  <section class="card">
+    <div class="card__head">
+      <h2>{% icon 'calendar' 18 %} Today's schedule</h2>
+      <a class="btn btn--ghost btn--sm" href="{% url 'search' %}?date={{ today|date:'Y-m-d' }}">See all {% icon 'arrow-right' 15 %}</a>
+    </div>
+    <div class="card__body">
+      {% if todays %}
+        <ul class="booking-list">
+          {% for b in todays %}{% include "reservations/_booking_row.html" %}{% endfor %}
+        </ul>
+      {% else %}
+        <div class="empty"><strong>No bookings today.</strong>Every room is free.</div>
+      {% endif %}
+    </div>
+    <div class="card__foot">Found with linear search on today's date, then put in time order with merge sort.</div>
+  </section>
+
+  <div class="stack">
+    <section class="card">
+      <div class="card__head"><h2>{% icon 'clock' 18 %} Next up</h2></div>
+      <div class="card__body">
+        {% if upcoming %}
+          <ul class="booking-list">
+            {% for b in upcoming %}{% include "reservations/_upcoming_row.html" %}{% endfor %}
+          </ul>
+        {% else %}
+          <div class="empty"><strong>Nothing coming up.</strong>New bookings will appear here.</div>
+        {% endif %}
+      </div>
+      <div class="card__foot">The five earliest from a min-heap of {{ heap_info.0 }} upcoming bookings ({{ heap_info.1 }} comparisons).</div>
+    </section>
+
+    <section class="card">
+      <div class="card__head"><h2>{% icon 'queue' 18 %} Waitlists</h2></div>
+      <div class="card__body">
+        {% if waitlists %}
+          <ul class="booking-list">
+            {% for room, date, queue in waitlists %}
+              <li class="booking" style="grid-template-columns: 1fr auto">
+                <div>
+                  <a class="booking__title" href="{% url 'room_schedule' room %}?date={{ date }}">{{ room }}</a>
+                  <div class="booking__meta"><span>{% icon 'calendar' 14 %}{{ date|niceday }}</span></div>
+                </div>
+                <span class="badge badge--waitlist">{{ queue|length }} waiting</span>
+              </li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          <div class="empty"><strong>No one is waiting.</strong>If a slot is taken, you can join its waitlist.</div>
+        {% endif %}
+      </div>
+    </section>
+  </div>
+</div>
+{% endblock %}

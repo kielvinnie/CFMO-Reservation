@@ -1,0 +1,77 @@
+{% extends "reservations/base.html" %}
+{% load eaglespace %}
+{% block title %}Accounts{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <div>
+    <div class="eyebrow">Admin</div>
+    <h1>Accounts</h1>
+    <p>Who can sign in to EagleSpace. Students book rooms and manage their own reservations; admins manage every reservation and account.</p>
+  </div>
+</div>
+
+<div class="grid grid--form">
+  <section class="card">
+    <div class="card__head"><h2>{% icon 'users' 18 %} {{ rows|length }} account{{ rows|length|pluralize }}</h2></div>
+    <div class="card__body" style="padding: 14px 0 0">
+      <div class="table-wrap">
+        <table class="table">
+          <thead>
+            <tr><th>Account</th><th>Role</th><th class="num">Bookings</th><th>Last signed in</th><th class="num"><span class="sr-only">Actions</span></th></tr>
+          </thead>
+          <tbody>
+            {% for row in rows %}
+              <tr>
+                <td>
+                  <div class="account">
+                    <span class="avatar {% if row.user.is_staff %}avatar--admin{% endif %}">{{ row.name|initials }}</span>
+                    <div><strong>{{ row.name }}</strong>{% if row.is_self %} <span class="muted">(you)</span>{% endif %}<small class="mono">{{ row.user.username }}</small></div>
+                  </div>
+                </td>
+                <td>{% if row.user.is_staff %}<span class="badge badge--blue">{% icon 'shield' 13 %} Admin</span>{% else %}<span class="badge badge--neutral">Student</span>{% endif %}</td>
+                <td class="num">{{ row.confirmed }}{% if row.cancelled %}<div class="muted" style="font-size: 12px">+{{ row.cancelled }} cancelled</div>{% endif %}</td>
+                <td class="nowrap">{% if row.user.last_login %}{{ row.user.last_login|date:"M j, g:i A" }}{% else %}<span class="muted">Never</span>{% endif %}</td>
+                <td class="num">
+                  {% if row.is_self %}
+                    <span class="muted nowrap" style="font-size: 12.5px">Signed in now</span>
+                  {% else %}
+                    <form method="post" action="{% url 'delete_account' row.user.username %}"
+                          data-confirm="Delete the account “{{ row.user.username }}”? Its reservations stay on the calendar.">
+                      {% csrf_token %}
+                      <button class="btn btn--danger btn--sm" type="submit">{% icon 'trash' 15 %} Delete</button>
+                    </form>
+                  {% endif %}
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+    <div class="card__foot">Booking counts: one pass over the reservation array fills a hash table (username → counts), then each account is a single O(1) lookup.</div>
+  </section>
+
+  <section class="card">
+    <div class="card__head"><h2>{% icon 'plus' 18 %} New account</h2></div>
+    <form method="post" class="card__body" novalidate>
+      {% csrf_token %}
+      {% if form.errors %}
+        <div class="alert alert--error" style="margin-bottom: 16px">{% icon 'alert' 18 %}<span>Please fix the highlighted field{{ form.errors|length|pluralize }}.</span></div>
+      {% endif %}
+      <div class="form-grid">
+        {% include "reservations/_field.html" with field=form.username full=True hint=form.username.help_text %}
+        {% include "reservations/_field.html" with field=form.first_name %}
+        {% include "reservations/_field.html" with field=form.last_name %}
+        {% include "reservations/_field.html" with field=form.role full=True %}
+        {% include "reservations/_field.html" with field=form.password1 %}
+        {% include "reservations/_field.html" with field=form.password2 %}
+      </div>
+      <div class="form-actions">
+        <button class="btn" type="submit">{% icon 'user' 16 %} Create account</button>
+      </div>
+    </form>
+    <div class="card__foot">Django stores a salted PBKDF2 hash of each password, never the password itself.</div>
+  </section>
+</div>
+{% endblock %}

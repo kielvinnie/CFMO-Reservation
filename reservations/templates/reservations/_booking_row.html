@@ -1,0 +1,13 @@
+{% load eaglespace %}<li class="booking">
+  <div class="booking__time">{{ b.start|clock }}<small>to {{ b.end|clock }}</small></div>
+  <div>
+    <a class="booking__title" href="{% url 'reservation_detail' b.ref %}">{% if b.title %}{{ b.title }}{% else %}{{ b.purpose }}{% endif %}</a>
+    <div class="booking__meta">
+      <span>{% icon 'door' 14 %}{{ b.room }}</span>
+      {% if show_date %}<span>{% icon 'calendar' 14 %}{{ b.date|niceday }}</span>{% endif %}
+      <span>{% icon 'users' 14 %}{{ b.participants }}</span>
+      <span>{{ b.requester }}{% if b.organization %} · {{ b.organization }}{% endif %}</span>
+    </div>
+  </div>
+  <span class="ref">{{ b.ref }}</span>
+</li>

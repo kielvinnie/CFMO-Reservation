@@ -1,0 +1,95 @@
+{% extends "reservations/base.html" %}
+{% load eaglespace %}
+{% block title %}{{ r.ref }}{% endblock %}
+
+{% block content %}
+<div class="crumbs"><a href="{% url 'search' %}">{% if is_admin %}Reservations{% else %}My reservations{% endif %}</a> {% icon 'arrow-right' 13 %} {{ r.ref }}</div>
+
+<div class="grid grid--main">
+  <section class="card">
+    <div class="card__body" style="padding-top: 22px">
+      <div class="detail-hero">
+        <div class="date-tile">
+          <b>{{ day|date:"D" }}</b>
+          <strong>{{ day|date:"j" }}</strong>
+          <small>{{ day|date:"M Y" }}</small>
+        </div>
+        <div style="flex: 1">
+          <div class="row" style="margin-bottom: 6px">
+            <span class="ref" style="font-size: 14px">{{ r.ref }}</span>
+            {% if r.is_active %}<span class="badge badge--confirmed badge--dot">Confirmed</span>{% else %}<span class="badge badge--cancelled badge--dot">Cancelled</span>{% endif %}
+            {% if r.from_waitlist %}<span class="badge badge--waitlist">Booked from the waitlist</span>{% endif %}
+          </div>
+          <h1 style="font-family: var(--serif); font-size: 28px; color: var(--blue-900)">{% if r.title %}{{ r.title }}{% else %}{{ r.purpose }}{% endif %}</h1>
+          <p class="muted" style="margin-top: 4px">{{ r.room }} · {{ r.date|niceday:"year" }} · {{ r|timespan }} ({{ r.duration|duration }})</p>
+        </div>
+      </div>
+
+      <dl class="facts" style="margin: 26px 0 0">
+        <div class="fact"><dt>Room</dt><dd><a href="{{ schedule_url }}">{{ room.label|default:r.room }}</a></dd></div>
+        <div class="fact"><dt>Building</dt><dd>{{ room.building|default:"—" }}</dd></div>
+        <div class="fact"><dt>Requester</dt><dd>{{ r.requester }}</dd></div>
+        <div class="fact"><dt>Office, organization or class</dt><dd>{{ r.organization|default:"—" }}</dd></div>
+        <div class="fact"><dt>Purpose</dt><dd>{{ r.purpose }}</dd></div>
+        <div class="fact"><dt>Participants</dt><dd>{{ r.participants }}{% if room %} of {{ room.capacity }} seats{% endif %}</dd></div>
+        {% if is_admin %}
+          <div class="fact"><dt>Booked from account</dt><dd>{% if r.owner %}<span class="mono">{{ r.owner }}</span>{% if r.owner == user.username %} (you){% endif %}{% else %}—{% endif %}</dd></div>
+        {% endif %}
+      </dl>
+
+      <div class="form-actions">
+        {% if r.is_active %}
+          <form method="post" action="{% url 'cancel' r.ref %}" data-confirm="Cancel {{ r.ref }}? Anyone on this room's waitlist for the day may get the slot.">
+            {% csrf_token %}
+            <button class="btn btn--danger" type="submit">{% icon 'x' 16 %} Cancel reservation</button>
+          </form>
+        {% endif %}
+        <a class="btn btn--secondary" href="{{ schedule_url }}">{% icon 'calendar' 16 %} Room schedule</a>
+        <span class="spacer"></span>
+        {% if created %}<span class="muted" style="font-size: 12.5px">Booked {{ created|date:"M j, Y, g:i A" }}</span>{% endif %}
+      </div>
+    </div>
+    <div class="card__foot">Looked up in O(1): {{ r.ref }} is stored at index {{ index }} of the reservation array.</div>
+  </section>
+
+  <div class="stack">
+    <section class="card">
+      <div class="card__head"><h2>{% icon 'calendar' 18 %} Same room, same day</h2></div>
+      <div class="card__body">
+        {% if same_day %}
+          <ul class="booking-list">
+            {% for b in same_day %}
+              <li class="booking" style="grid-template-columns: 100px 1fr auto">
+                <div class="booking__time">{{ b.start|clock }}<small>to {{ b.end|clock }}</small></div>
+                {% if b|visible_to:user %}
+                  <div><a class="booking__title" href="{% url 'reservation_detail' b.ref %}">{% if b.title %}{{ b.title }}{% else %}{{ b.purpose }}{% endif %}</a>
+                    <div class="booking__meta"><span>{{ b.requester }}</span></div></div>
+                  {% if b == r %}<span class="badge badge--blue">This one</span>{% else %}<span class="ref">{{ b.ref }}</span>{% endif %}
+                {% else %}
+                  <div><span class="booking__title muted">{% icon 'lock' 14 %} Reserved</span>
+                    <div class="booking__meta"><span>Booked by someone else</span></div></div>
+                  <span></span>
+                {% endif %}
+              </li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          <div class="empty"><strong>No confirmed bookings.</strong>The room is free all day.</div>
+        {% endif %}
+      </div>
+    </section>
+    {% if queue %}
+      <section class="card">
+        <div class="card__head"><h2>{% icon 'queue' 18 %} Waiting for this room</h2><span class="badge badge--waitlist">{{ queue|length }}</span></div>
+        <div class="card__body">
+          <div class="queue">
+            {% for entry in queue %}
+              <span class="queue__item"><span class="queue__pos">{{ forloop.counter }}</span>{% if entry.request|visible_to:user %}{% if entry.request.owner == user.username and not is_admin %}You{% else %}{{ entry.request.requester }}{% endif %}{% else %}Someone{% endif %} · {{ entry.request.start|clock }}–{{ entry.request.end|clock }}</span>
+            {% endfor %}
+          </div>
+        </div>
+      </section>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

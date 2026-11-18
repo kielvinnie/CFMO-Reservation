@@ -1,0 +1,125 @@
+{% extends "reservations/base.html" %}
+{% load eaglespace %}
+{% block title %}{{ room.code }} · {{ day|date:"M j" }}{% endblock %}
+
+{% block content %}
+<div class="crumbs"><a href="{% url 'rooms' %}">Rooms</a> {% icon 'arrow-right' 13 %} {{ room.building }}</div>
+<div class="page-head">
+  <div>
+    <h1>{{ room.label }}</h1>
+    <p>{{ room.room_type }} in {{ room.building }} · {{ room.capacity }} seats{% if room.aircon %} · aircon{% endif %}{% if room.equipment %} · {{ room.equipment }}{% endif %}</p>
+  </div>
+  <a class="btn btn--lg" href="{{ book_url }}">{% icon 'plus' 18 %} Book this room</a>
+</div>
+
+{% if room.special %}
+  <div class="alert alert--info" style="margin-bottom: 20px">{% icon 'alert' 18 %}
+    <span>CFMO rule for {{ room.name }}: not for regular classes, and at least two-thirds of the {{ room.capacity }} seats must be used.</span>
+  </div>
+{% endif %}
+
+<div class="grid grid--main">
+  <section class="card">
+    <div class="card__head schedule-head">
+      <h2>{% icon 'calendar' 18 %} {{ day|date:"l, F j" }}{% if is_today %} <span class="badge badge--blue">Today</span>{% endif %}</h2>
+      <div class="day-nav">
+        <a class="btn btn--secondary btn--sm" href="?date={{ prev_day }}" aria-label="Previous day">{% icon 'arrow-left' 15 %}</a>
+        <form method="get">
+          <input class="input" type="date" name="date" value="{{ day_iso }}" aria-label="Choose a date" onchange="this.form.submit()">
+        </form>
+        <a class="btn btn--secondary btn--sm" href="?date={{ next_day }}" aria-label="Next day">{% icon 'arrow-right' 15 %}</a>
+      </div>
+    </div>
+    <div class="card__body">
+      <div class="row" style="justify-content: space-between; margin-bottom: 10px">
+        <span class="muted" style="font-size: 13px">{{ bookings|length }} booking{{ bookings|pluralize }} · {{ gaps|length }} free stretch{{ gaps|pluralize:"es" }}</span>
+        <div class="legend">{% if not is_admin %}<span><i class="l-mine"></i>Yours</span>{% endif %}<span><i class="l-booked"></i>{% if is_admin %}Booked{% else %}Reserved{% endif %}</span><span><i class="l-free"></i>Free — click to book</span></div>
+      </div>
+      <div class="timeline">
+        {% for label in labels %}
+          <div class="timeline__label" style="grid-row: {{ label.row }}">{{ label.text }}</div>
+          <div class="timeline__line {% if label.hour %}timeline__line--hour{% endif %}" style="grid-row: {{ label.row }}"></div>
+        {% endfor %}
+        {% for block in blocks %}
+          {% if block.kind == "booked" and block.visible %}
+            <a class="slot slot--booked {% if block.mine and not is_admin %}slot--mine{% endif %} {% if block.short %}slot--short{% endif %}" style="grid-row: {{ block.row_start }} / {{ block.row_end }}" href="{% url 'reservation_detail' block.item.ref %}">
+              <span class="slot__time">{{ block.item|timespan }}</span>
+              <span class="slot__text"><strong>{% if block.item.title %}{{ block.item.title }}{% else %}{{ block.item.purpose }}{% endif %}</strong> · {% if block.mine and not is_admin %}your booking{% else %}{{ block.item.requester }}{% endif %} · {{ block.item.participants }} people</span>
+            </a>
+          {% elif block.kind == "booked" %}
+            <div class="slot slot--booked slot--private {% if block.short %}slot--short{% endif %}" style="grid-row: {{ block.row_start }} / {{ block.row_end }}" title="Booked by someone else">
+              <span class="slot__time">{{ block.item|timespan }}</span>
+              <span class="slot__text">{% icon 'lock' 13 %} Reserved</span>
+            </div>
+          {% else %}
+            <a class="slot slot--free {% if block.short %}slot--short{% endif %}" style="grid-row: {{ block.row_start }} / {{ block.row_end }}" href="{{ block.book_url }}">
+              <span class="slot__time">Free · {{ block.start|clock }}–{{ block.end|clock }}</span>
+              <span class="slot__text">{% icon 'plus' 14 %} Book</span>
+            </a>
+          {% endif %}
+        {% endfor %}
+      </div>
+    </div>
+    <div class="card__foot">This day's bookings come from one hash table lookup on “{{ room.code }}|{{ day_iso }}”. They stay in time order because each new booking is placed with one insertion-sort pass.{% if not is_admin %} Other people's bookings show only as “Reserved”.{% endif %}</div>
+  </section>
+
+  <div class="stack">
+    <section class="card">
+      <div class="card__head"><h2>{% icon 'search' 18 %} Find the next free slot</h2></div>
+      <div class="card__body">
+        <form method="get" class="stack" style="gap: 12px">
+          <input type="hidden" name="date" value="{{ day_iso }}">
+          <div class="form-grid">
+            <div class="field">
+              <label for="duration">I need</label>
+              <select class="input" id="duration" name="duration">
+                {% for minutes, text in durations %}<option value="{{ minutes }}" {% if finder and finder.duration == minutes %}selected{% elif not finder and minutes == 60 %}selected{% endif %}>{{ text }}</option>{% endfor %}
+              </select>
+            </div>
+            <div class="field">
+              <label for="after">Starting at or after</label>
+              <select class="input" id="after" name="after">
+                {% for value, text in after_options %}<option value="{{ value }}" {% if finder and finder.after|hhmm == value %}selected{% endif %}>{{ text }}</option>{% endfor %}
+              </select>
+            </div>
+          </div>
+          <button class="btn btn--secondary" type="submit">Search this day</button>
+        </form>
+        {% if finder %}
+          <div class="option" style="margin-top: 14px">
+            {% if finder.slot %}
+              <span class="option__icon option__icon--green">{% icon 'check' 18 %}</span>
+              <div class="option__text"><strong>{{ finder.slot|timespan }} is free</strong>
+                <small>Binary search over {{ finder.k }} booking{{ finder.k|pluralize }}: {{ finder.comparisons }} comparison{{ finder.comparisons|pluralize }} to find where to start looking.</small></div>
+              <a class="btn btn--sm" href="{{ finder.book_url }}">Book</a>
+            {% else %}
+              <span class="option__icon option__icon--amber">{% icon 'alert' 18 %}</span>
+              <div class="option__text"><strong>No free {{ finder.duration|duration }} slot after {{ finder.after|clock }}</strong>
+                <small>Try a shorter time or another day.</small></div>
+            {% endif %}
+          </div>
+        {% endif %}
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card__head"><h2>{% icon 'queue' 18 %} Waitlist for this day</h2></div>
+      <div class="card__body">
+        {% if queue %}
+          <div class="queue">
+            <span class="queue__label">Front</span>
+            {% for entry in queue %}
+              <span class="queue__item {% if entry.request.owner == user.username and not is_admin %}queue__item--mine{% endif %}"><span class="queue__pos">{{ forloop.counter }}</span>{% if is_admin %}{{ entry.request.requester }}{% elif entry.request.owner == user.username %}You{% else %}Someone{% endif %} · {{ entry.request.start|clock }}–{{ entry.request.end|clock }}</span>
+              {% if not forloop.last %}<span class="queue__arrow">{% icon 'arrow-right' 14 %}</span>{% endif %}
+            {% endfor %}
+            <span class="queue__label">Back</span>
+          </div>
+          <p class="muted" style="font-size: 13px; margin-top: 12px">When a booking here is cancelled, requests are checked from the front. The first ones that fit are booked automatically.</p>
+        {% else %}
+          <div class="empty" style="padding: 18px"><strong>No one is waiting.</strong>If you try a taken slot, you'll be offered a place in line.</div>
+        {% endif %}
+      </div>
+    </section>
+  </div>
+</div>
+{% endblock %}

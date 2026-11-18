@@ -1,0 +1,27 @@
+{% load static %}<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>One more setup step · EagleSpace</title>
+  <link rel="stylesheet" href="{% static 'reservations/css/eaglespace.css' %}">
+</head>
+<body>
+  <header class="topbar"><div class="topbar__inner">
+    <a class="brand" href="/"><span class="brand__mark">ES</span><span class="brand__text"><strong>EagleSpace</strong><small>Loyola Schools room reservations</small></span></a>
+  </div></header>
+  <main class="page">
+    <section class="card not-found" style="max-width: 720px; margin: 0 auto">
+      <div class="big">1 step</div>
+      <h1>Set up the accounts database</h1>
+      <p>EagleSpace keeps sign-in accounts in <code>db.sqlite3</code>, and its tables haven't been created yet.
+        Run this once in a VS Code terminal (the server can keep running), then try again:</p>
+      <pre class="command">python manage.py migrate</pre>
+      <p style="margin-top: 18px">It also creates the demo accounts: <strong>admin1</strong> (admin) and
+        <strong>andrew</strong> (student), both with password <strong>1</strong>.</p>
+      <p class="muted" style="font-size: 12.5px">Details: {{ error }}</p>
+      <a class="btn" href="/">I've run it — try again</a>
+    </section>
+  </main>
+</body>
+</html>

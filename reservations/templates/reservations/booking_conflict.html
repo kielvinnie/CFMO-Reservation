@@ -1,0 +1,100 @@
+{% extends "reservations/base.html" %}
+{% load eaglespace %}
+{% block title %}{{ req.room }} is taken{% endblock %}
+
+{% block content %}
+<div class="conflict-banner">
+  <span class="icon-wrap">{% icon 'alert' 22 %}</span>
+  <div>
+    <h1>{{ req.room }} is already booked at that time</h1>
+    <p>You asked for {{ req.date|niceday:"year" }}, {{ req.start|clock }}–{{ req.end|clock }}. It overlaps
+      {% if clash_visible %}<a href="{% url 'reservation_detail' clash.ref %}" style="color: inherit; font-weight: 700">{{ clash.ref }}</a>
+      ({{ clash|timespan }}, {{ clash.requester }}){% else %}another reservation ({{ clash|timespan }}){% endif %}.
+      Nothing was booked yet — pick one of the options below.</p>
+  </div>
+</div>
+
+<div class="grid grid--main">
+  <div class="stack">
+    <section class="card">
+      <div class="card__head"><h2>{% icon 'sparkle' 18 %} Your options</h2></div>
+      <div class="card__body">
+        {% if next_free_fields %}
+          <div class="option">
+            <span class="option__icon option__icon--green">{% icon 'clock' 18 %}</span>
+            <div class="option__text"><strong>Same room, {{ result.next_free|timespan }}</strong>
+              <small>The next free slot of the same length in {{ req.room }}, found with binary search on the day's sorted bookings.</small></div>
+            <form method="post" action="{% url 'book' %}">{% csrf_token %}
+              {% for name, value in next_free_fields %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
+              <button class="btn btn--sm" type="submit">Book this time</button>
+            </form>
+          </div>
+        {% endif %}
+
+        {% for alt in alternatives %}
+          <div class="option">
+            <span class="option__icon">{% icon 'door' 18 %}</span>
+            <div class="option__text"><strong>{{ alt.room.label }}, same time</strong>
+              <small>{{ alt.room.building }} · {{ alt.room.capacity }} seats ·
+                {% if alt.hops == 0 %}same building{% elif alt.hops == 1 %}next building{% else %}{{ alt.hops }} buildings away{% endif %}</small></div>
+            <form method="post" action="{% url 'book' %}">{% csrf_token %}
+              {% for name, value in alt.fields %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
+              <button class="btn btn--secondary btn--sm" type="submit">Book this room</button>
+            </form>
+          </div>
+        {% endfor %}
+
+        <div class="option">
+          <span class="option__icon option__icon--amber">{% icon 'queue' 18 %}</span>
+          <div class="option__text"><strong>Wait for {{ req.room }} at {{ req.start|clock }}–{{ req.end|clock }}</strong>
+            <small>{% if waitlist_length %}{{ waitlist_length }} {{ waitlist_length|pluralize:"request is,requests are" }} already waiting. {% endif %}If the clashing booking is cancelled, the first request in line that fits is booked automatically.</small></div>
+          <form method="post" action="{% url 'join_waitlist' %}">{% csrf_token %}
+            {% for name, value in waitlist_fields %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
+            <button class="btn btn--amber btn--sm" type="submit">Join the waitlist</button>
+          </form>
+        </div>
+
+        <div class="row" style="margin-top: 16px">
+          <a class="btn btn--ghost btn--sm" href="{{ edit_url }}">{% icon 'arrow-left' 15 %} Change the request</a>
+        </div>
+        {% if not alternatives %}<p class="muted" style="font-size: 13px; margin-top: 8px">No other room with {{ req.participants }} seats is free at that time.</p>{% endif %}
+      </div>
+    </section>
+  </div>
+
+  <div class="stack">
+    <section class="card">
+      <div class="card__head"><h2>{% icon 'calendar' 18 %} {{ req.room }} on {{ req.date|niceday }}</h2></div>
+      <div class="card__body">
+        <ul class="booking-list">
+          {% for item in same_day %}
+            <li class="booking" style="grid-template-columns: 112px 1fr auto">
+              <div class="booking__time">{{ item.b.start|clock }}<small>to {{ item.b.end|clock }}</small></div>
+              {% if item.visible %}
+                <div><span class="booking__title">{% if item.b.title %}{{ item.b.title }}{% else %}{{ item.b.purpose }}{% endif %}</span>
+                  <div class="booking__meta"><span>{{ item.b.requester }}</span></div></div>
+              {% else %}
+                <div><span class="booking__title muted">{% icon 'lock' 14 %} Reserved</span>
+                  <div class="booking__meta"><span>Booked by someone else</span></div></div>
+              {% endif %}
+              {% if item.clash %}<span class="badge badge--cancelled">Clashes</span>{% elif item.visible %}<span class="ref">{{ item.b.ref }}</span>{% else %}<span></span>{% endif %}
+            </li>
+          {% endfor %}
+        </ul>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card__head"><h2>{% icon 'layers' 18 %} How the clash was found</h2></div>
+      <div class="card__body">
+        <p class="muted" style="font-size: 13.5px; margin-bottom: 12px">A hash table lookup on “{{ req.room }}|{{ req.date }}” returned this room's {{ check.day_size }} booking{{ check.day_size|pluralize }} for the day ({{ check.hash_probes }} key{{ check.hash_probes|pluralize }} compared in its bucket). Then:</p>
+        <div class="compare">
+          <div class="compare__item is-clash"><b>{{ check.linear_comparisons }}</b><small>checks by linear search, O(k)</small></div>
+          <div class="compare__item"><b>{{ check.binary_comparisons }}</b><small>checks by binary search, O(log k)</small></div>
+        </div>
+        <p class="muted" style="font-size: 12.5px; margin-top: 10px">Both found the {{ clash|timespan }} booking. A clash means: your start is before its end, and your end is after its start.</p>
+      </div>
+    </section>
+  </div>
+</div>
+{% endblock %}

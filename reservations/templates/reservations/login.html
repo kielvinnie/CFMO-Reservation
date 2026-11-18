@@ -1,0 +1,74 @@
+{% load static eaglespace %}<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sign in · EagleSpace</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23001196'/%3E%3Ctext x='16' y='22' font-family='Georgia' font-size='15' font-weight='700' fill='white' text-anchor='middle'%3EES%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="{% static 'reservations/css/eaglespace.css' %}">
+</head>
+<body class="login-page">
+  <section class="login-intro">
+    <div class="brand">
+      <span class="brand__mark">ES</span>
+      <span class="brand__text"><strong>EagleSpace</strong><small>Loyola Schools room reservations</small></span>
+    </div>
+    <div class="login-intro__body">
+      <h1>Book a room and know right away if it clashes.</h1>
+      <ul class="login-points">
+        <li><span>{% icon 'check' 18 %}</span><div><strong>Clash check before you book</strong>Every request is compared with that room's bookings for the day.</div></li>
+        <li><span>{% icon 'clock' 18 %}</span><div><strong>A free time or a nearby room</strong>If it's taken, you get the next free slot and the closest free rooms.</div></li>
+        <li><span>{% icon 'queue' 18 %}</span><div><strong>Fair waitlists</strong>Freed-up slots go to whoever has waited longest.</div></li>
+      </ul>
+    </div>
+    <p class="login-intro__foot">MSYS 30 final project by Kiel Bejasa and Andrew Zapico. A class project, not the official CFMO portal.</p>
+  </section>
+
+  <main class="login-main">
+    <div class="login-card">
+      <h2>Sign in</h2>
+      <p class="muted">Students book rooms and manage their own reservations. CFMO admins manage everything.</p>
+
+      {% for message in messages %}
+        <div class="alert alert--{{ message.tags }}" role="status" style="margin-top: 18px">{% icon 'sparkle' 18 %}<span>{{ message }}</span></div>
+      {% endfor %}
+      {% if form.non_field_errors %}
+        <div class="alert alert--error" role="alert" style="margin-top: 18px">{% icon 'alert' 18 %}
+          <span>Wrong username or password. Both are case-sensitive.</span></div>
+      {% endif %}
+
+      <form method="post" class="login-form" novalidate>
+        {% csrf_token %}
+        <input type="hidden" name="next" value="{{ next }}">
+        <div class="field {% if form.username.errors %}has-error{% endif %}">
+          <label for="id_username">Username</label>
+          <input class="input" type="text" name="username" id="id_username" value="{{ form.username.value|default:'' }}"
+                 autocomplete="username" autocapitalize="none" spellcheck="false" autofocus required>
+          {% if form.username.errors %}<ul class="errorlist"><li>Enter your username.</li></ul>{% endif %}
+        </div>
+        <div class="field {% if form.password.errors %}has-error{% endif %}">
+          <label for="id_password">Password</label>
+          <input class="input" type="password" name="password" id="id_password" autocomplete="current-password" required>
+          {% if form.password.errors %}<ul class="errorlist"><li>Enter your password.</li></ul>{% endif %}
+        </div>
+        <button class="btn btn--lg login-form__submit" type="submit">{% icon 'lock' 18 %} Sign in</button>
+      </form>
+
+      {% if show_demo_accounts %}
+        <div class="demo-accounts">
+          <div class="demo-accounts__title">Demo accounts · password <span class="mono">1</span> · click to fill in</div>
+          <button type="button" class="demo-account" data-fill-username="admin1" data-fill-password="1">
+            <span class="avatar avatar--admin">CA</span>
+            <span><strong>admin1</strong><small>CFMO admin</small></span>
+          </button>
+          <button type="button" class="demo-account" data-fill-username="andrew" data-fill-password="1">
+            <span class="avatar">AZ</span>
+            <span><strong>andrew</strong><small>Student</small></span>
+          </button>
+        </div>
+      {% endif %}
+    </div>
+  </main>
+  <script src="{% static 'reservations/js/eaglespace.js' %}"></script>
+</body>
+</html>

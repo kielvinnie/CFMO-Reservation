@@ -1,0 +1,385 @@
+"""
+Tests for the EagleSpace screens, using Django's test client.
+
+Each test runs against a temporary copy of the data folder with sample
+bookings, and "today" is frozen so the results never depend on the calendar.
+The test database starts with the two demo accounts from
+migrations/0001_demo_accounts.py: admin1 (admin) and andrew (student).
+"""
+
+import datetime
+import json
+import os
+import shutil
+import tempfile
+
+from django.conf import settings
+from django.contrib.auth import get_user_model
+from django.db.utils import OperationalError
+from django.test import RequestFactory, TestCase, override_settings
+from django.urls import reverse
+
+from . import demo_data, services
+from .middleware import SetupCheckMiddleware
+
+TODAY = datetime.date(2026, 11, 18)          # Wednesday
+DEMO_DAY = "2026-11-23"                       # first bookable working day
+
+
+class EagleSpaceTestCase(TestCase):
+    """A temporary data folder with the demo bookings, and helpers to sign in."""
+
+    def setUp(self):
+        self.folder = tempfile.mkdtemp()
+        for name in ("rooms.json", "buildings.json", "holidays.json"):
+            shutil.copy(os.path.join(settings.BASE_DIR, "data", name), self.folder)
+        demo_data.write_demo(self.folder, TODAY)
+        self.override = override_settings(EAGLESPACE_DATA_DIR=self.folder, EAGLESPACE_TODAY=TODAY.isoformat())
+        self.override.enable()
+        services.reset()
+        with services.manager() as m:
+            # Maria Santos's 1:30-2:30 PM booking in CTC 102 on the demo day.
+            self.clash = next(b for b in m.day_schedule("CTC 102", DEMO_DAY) if b.start == 13 * 60 + 30)
+            self.andrews = m.search(owner="andrew", status="confirmed")
+        users = get_user_model().objects
+        self.admin = users.get(username="admin1")
+        self.student = users.get(username="andrew")
+
+    def tearDown(self):
+        self.override.disable()
+        services.reset()
+        shutil.rmtree(self.folder)
+
+    def as_admin(self):
+        self.client.force_login(self.admin)
+
+    def as_student(self):
+        self.client.force_login(self.student)
+
+    def booking(self, **changes):
+        data = {"room": "CTC 102", "date": DEMO_DAY, "start": "14:00", "end": "15:00",
+                "requester": "Kiel Bejasa", "organization": "MSYS 30 class", "participants": "40",
+                "purpose": "Meeting / General Assembly", "title": "Project meeting"}
+        data.update(changes)
+        return data
+
+    def saved(self):
+        with open(os.path.join(self.folder, "reservations.json"), encoding="utf-8") as handle:
+            return json.load(handle)["reservations"]
+
+
+# ---------------------------------------------------------------------------
+# Signing in and out
+# ---------------------------------------------------------------------------
+class SignInTests(EagleSpaceTestCase):
+    def test_every_page_needs_a_sign_in(self):
+        for name, kwargs in (("dashboard", {}), ("rooms", {}), ("book", {}), ("search", {}),
+                             ("reservation_detail", {"ref": self.clash.ref}), ("accounts", {}),
+                             ("under_the_hood", {})):
+            with self.subTest(page=name):
+                url = reverse(name, kwargs=kwargs)
+                response = self.client.get(url)
+                self.assertRedirects(response, reverse("login") + "?next=" + url, fetch_redirect_response=False)
+
+    def test_sign_in_page_shows_the_demo_accounts(self):
+        response = self.client.get(reverse("login"))
+        self.assertContains(response, "Sign in")
+        self.assertContains(response, 'data-fill-username="admin1"')
+        self.assertContains(response, 'data-fill-username="andrew"')
+        with self.settings(EAGLESPACE_SHOW_DEMO_ACCOUNTS=False):
+            self.assertNotContains(self.client.get(reverse("login")), "data-fill-username")
+
+    def test_demo_accounts_sign_in_with_password_1(self):
+        response = self.client.post(reverse("login"), {"username": "admin1", "password": "1"}, follow=True)
+        self.assertContains(response, "Welcome, CFMO Admin!")
+        self.assertContains(response, "signed in as an admin.")
+        self.assertContains(response, "Admin view")
+        self.client.post(reverse("logout"))
+
+        response = self.client.post(reverse("login"), {"username": "andrew", "password": "1"}, follow=True)
+        self.assertContains(response, "Welcome, Andrew Zapico!")
+        self.assertContains(response, "signed in as a student.")
+        self.assertContains(response, "Hi, Andrew!")
+
+    def test_wrong_password_is_refused(self):
+        response = self.client.post(reverse("login"), {"username": "andrew", "password": "2"})
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Wrong username or password")
+        self.assertNotIn("_auth_user_id", self.client.session)
+
+    def test_sign_out_needs_post_and_signs_out(self):
+        self.as_student()
+        self.assertEqual(self.client.get(reverse("logout")).status_code, 405)
+        response = self.client.post(reverse("logout"), follow=True)
+        self.assertContains(response, "signed out.")
+        self.assertEqual(self.client.get(reverse("dashboard")).status_code, 302)
+
+    def test_missing_tables_show_the_setup_page(self):
+        request = RequestFactory().get("/")
+        middleware = SetupCheckMiddleware(lambda r: None)
+        response = middleware.process_exception(request, OperationalError("no such table: auth_user"))
+        self.assertEqual(response.status_code, 503)
+        self.assertIn("python manage.py migrate", response.content.decode())
+        self.assertIsNone(middleware.process_exception(request, ValueError("something else")))
+
+
+# ---------------------------------------------------------------------------
+# Admin screens
+# ---------------------------------------------------------------------------
+class AdminScreenTests(EagleSpaceTestCase):
+    def setUp(self):
+        super().setUp()
+        self.as_admin()
+
+    def test_every_screen_loads(self):
+        urls = [
+            reverse("dashboard"),
+            reverse("rooms"),
+            reverse("rooms") + "?q=CTC%20102&building=CTC&min=40",
+            reverse("room_schedule", kwargs={"code": "CTC 102"}) + f"?date={DEMO_DAY}",
+            reverse("room_schedule", kwargs={"code": "CTC 102"}) + f"?date={DEMO_DAY}&duration=60&after=14:00",
+            reverse("book"),
+            reverse("search"),
+            reverse("search") + "?sort=participants&status=confirmed",
+            reverse("reservation_detail", kwargs={"ref": self.clash.ref}),
+            reverse("accounts"),
+            reverse("under_the_hood"),
+        ]
+        for url in urls:
+            with self.subTest(url=url):
+                self.assertEqual(self.client.get(url).status_code, 200)
+
+    def test_admin_sees_names_and_owners(self):
+        schedule = self.client.get(reverse("room_schedule", kwargs={"code": "CTC 102"}), {"date": DEMO_DAY})
+        self.assertContains(schedule, "Maria Santos")
+        self.assertNotContains(schedule, "Reserved</span>")
+        detail = self.client.get(reverse("reservation_detail", kwargs={"ref": self.clash.ref}))
+        self.assertContains(detail, "maria.santos")          # "Booked from account"
+
+    def test_unknown_room_and_reference_show_not_found(self):
+        self.assertEqual(self.client.get(reverse("room_schedule", kwargs={"code": "XYZ 1"})).status_code, 404)
+        self.assertEqual(self.client.get(reverse("reservation_detail", kwargs={"ref": "ES-9999"})).status_code, 404)
+
+    def test_invalid_request_shows_errors_beside_fields(self):
+        response = self.client.post(reverse("book"), self.booking(date="2026-11-19", participants="500"))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "3 clear working days")
+        self.assertContains(response, "CTC 102 holds 80 people")
+
+    def test_organization_is_required(self):
+        response = self.client.post(reverse("book"), self.booking(start="14:30", end="15:30", organization=""))
+        self.assertEqual(response.status_code, 200)
+        self.assertFormError(response.context["form"], "organization", "This field is required.")
+        self.assertNotContains(response, "Office, organization or class <span class=\"muted\"")   # no "(optional)"
+
+    def test_conflict_offers_next_free_slot_and_alternatives(self):
+        response = self.client.post(reverse("book"), self.booking())
+        self.assertEqual(response.status_code, 409)
+        self.assertContains(response, "already booked", status_code=409)
+        self.assertContains(response, self.clash.ref, status_code=409)
+        self.assertContains(response, "Same room, 2:30–3:30 PM", status_code=409)
+        self.assertContains(response, "Join the waitlist", status_code=409)
+
+    def test_admin_can_book_for_someone_else(self):
+        response = self.client.post(reverse("book"), self.booking(start="14:30", end="15:30"))
+        self.assertEqual(response.status_code, 302)
+        saved = self.saved()[-1]
+        self.assertEqual(saved["requester"], "Kiel Bejasa")
+        self.assertEqual(saved["owner"], "admin1")
+        self.assertContains(self.client.get(response.url), "Booked!")
+
+    def test_cancel_twice_shows_an_error(self):
+        url = reverse("cancel", kwargs={"ref": self.clash.ref})
+        self.client.post(url)
+        response = self.client.post(url, follow=True)
+        self.assertContains(response, "already cancelled")
+
+    def test_undo_with_nothing_to_undo(self):
+        response = self.client.post(reverse("undo"), {"next": "https://example.com/"}, follow=True)
+        self.assertContains(response, "Nothing to undo.")
+        self.assertEqual(response.redirect_chain[-1][0], reverse("dashboard"))   # unsafe redirect ignored
+
+    def test_search_and_sort(self):
+        response = self.client.get(reverse("search"), {"room": "CTC 102", "date": DEMO_DAY, "sort": "datetime"})
+        self.assertContains(response, self.clash.ref)
+        self.assertContains(response, "Merge sort")
+        response = self.client.get(reverse("search"), {"sort": "participants"})
+        self.assertContains(response, "Quicksort")
+        response = self.client.get(reverse("search"), {"requester": "maria"})
+        self.assertContains(response, "Maria Santos")
+        response = self.client.get(reverse("search"), {"date": "not-a-date"})
+        self.assertContains(response, "wasn")       # "That date wasn't valid..."
+
+
+# ---------------------------------------------------------------------------
+# Student screens
+# ---------------------------------------------------------------------------
+class StudentScreenTests(EagleSpaceTestCase):
+    def setUp(self):
+        super().setUp()
+        self.as_student()
+
+    def test_student_screens_load(self):
+        urls = [
+            reverse("dashboard"),
+            reverse("rooms"),
+            reverse("room_schedule", kwargs={"code": "CTC 102"}) + f"?date={DEMO_DAY}",
+            reverse("book"),
+            reverse("search"),
+            reverse("reservation_detail", kwargs={"ref": self.andrews[0].ref}),
+        ]
+        for url in urls:
+            with self.subTest(url=url):
+                self.assertEqual(self.client.get(url).status_code, 200)
+
+    def test_admin_pages_are_off_limits(self):
+        for url in (reverse("accounts"), reverse("under_the_hood")):
+            with self.subTest(url=url):
+                self.assertContains(self.client.get(url), "Admins only", status_code=403)
+        self.assertEqual(self.client.post(reverse("undo")).status_code, 403)
+        self.assertEqual(self.client.post(reverse("delete_account", kwargs={"username": "admin1"})).status_code, 403)
+        self.assertTrue(get_user_model().objects.filter(username="admin1").exists())
+
+    def test_nav_shows_student_links_only(self):
+        page = self.client.get(reverse("dashboard"))
+        self.assertContains(page, "My reservations")
+        self.assertNotContains(page, reverse("under_the_hood"))
+        self.assertNotContains(page, reverse("undo"))
+
+    def test_other_peoples_reservations_are_private(self):
+        detail = reverse("reservation_detail", kwargs={"ref": self.clash.ref})
+        self.assertContains(self.client.get(detail), "booked from another account", status_code=403)
+        cancel = self.client.post(reverse("cancel", kwargs={"ref": self.clash.ref}))
+        self.assertEqual(cancel.status_code, 403)
+        with services.manager() as m:
+            self.assertTrue(m.get(self.clash.ref).is_active)        # still booked
+
+    def test_schedule_hides_names_but_shows_the_time(self):
+        page = self.client.get(reverse("room_schedule", kwargs={"code": "CTC 102"}), {"date": DEMO_DAY})
+        self.assertContains(page, "Reserved")
+        self.assertContains(page, "1:30–2:30 PM")
+        self.assertNotContains(page, "Maria Santos")
+        self.assertNotContains(page, reverse("reservation_detail", kwargs={"ref": self.clash.ref}))
+
+    def test_my_reservations_lists_only_mine(self):
+        page = self.client.get(reverse("search"))
+        self.assertContains(page, "My reservations")
+        for record in self.andrews:
+            self.assertContains(page, record.ref)
+        self.assertNotContains(page, self.clash.ref)
+        self.assertNotContains(page, 'name="requester"')          # no requester filter for students
+
+    def test_booking_uses_my_name_and_account(self):
+        response = self.client.post(reverse("book"),
+                                    self.booking(start="14:30", end="15:30", requester="Someone Else"))
+        self.assertEqual(response.status_code, 302)
+        saved = self.saved()[-1]
+        self.assertEqual(saved["requester"], "Andrew Zapico")       # the locked field ignores what was sent
+        self.assertEqual(saved["owner"], "andrew")
+        self.assertContains(self.client.get(response.url), "Booked!")
+
+    def test_conflict_page_hides_who_booked_it(self):
+        response = self.client.post(reverse("book"), self.booking())
+        self.assertContains(response, "another reservation (1:30–2:30 PM)", status_code=409)
+        self.assertNotContains(response, "Maria Santos", status_code=409)
+
+    def test_cancel_my_own_booking(self):
+        mine = self.andrews[len(self.andrews) - 1]          # his latest booking (the array has no negative indexes)
+        response = self.client.post(reverse("cancel", kwargs={"ref": mine.ref}), follow=True)
+        self.assertContains(response, f"Cancelled {mine.ref}")
+        with services.manager() as m:
+            self.assertFalse(m.get(mine.ref).is_active)
+
+
+# ---------------------------------------------------------------------------
+# The full waitlist story across both roles
+# ---------------------------------------------------------------------------
+class WaitlistStoryTests(EagleSpaceTestCase):
+    def test_student_waits_admin_cancels_both_get_booked_then_undo(self):
+        # andrew asks for 2:00-3:00 PM, which clashes; he joins the waitlist behind Bea Tan.
+        self.as_student()
+        response = self.client.post(reverse("join_waitlist"), self.booking())
+        self.assertEqual(response.status_code, 302)
+        page = self.client.get(response.url)
+        self.assertContains(page, "#2 on the waitlist")
+        dashboard = self.client.get(reverse("dashboard"))
+        self.assertContains(dashboard, "#2 of 2")
+
+        # The admin cancels the 1:30-2:30 booking: Bea (1:30-2:00) and andrew (2:00-3:00) both fit.
+        self.as_admin()
+        response = self.client.post(reverse("cancel", kwargs={"ref": self.clash.ref}), follow=True)
+        self.assertContains(response, f"Cancelled {self.clash.ref}")
+        self.assertContains(response, "Booked from the waitlist")
+        self.assertContains(response, "Bea Tan")
+        self.assertContains(response, "Andrew Zapico")
+        with services.manager() as m:
+            self.assertEqual(len(m.waitlist("CTC 102", DEMO_DAY)), 0)
+            self.assertEqual(m.next_undo_label(), f"cancellation of {self.clash.ref} by admin1")
+
+        # andrew now sees the new booking as his own.
+        self.as_student()
+        mine = self.client.get(reverse("search"), {"date": DEMO_DAY})
+        self.assertContains(mine, "CTC 102")
+        self.assertContains(mine, "2:00–3:00 PM")
+        self.assertContains(self.client.get(reverse("dashboard")), "2:00–3:00 PM")
+
+        # The admin undoes the cancellation: the booking is back and both are waiting again.
+        self.as_admin()
+        response = self.client.post(reverse("undo"), {"next": reverse("dashboard")}, follow=True)
+        self.assertContains(response, "it is confirmed again")
+        with services.manager() as m:
+            self.assertTrue(m.get(self.clash.ref).is_active)
+            self.assertEqual([e.request.owner for e in m.waitlist("CTC 102", DEMO_DAY)], ["bea.tan", "andrew"])
+
+
+# ---------------------------------------------------------------------------
+# Accounts page
+# ---------------------------------------------------------------------------
+class AccountTests(EagleSpaceTestCase):
+    def setUp(self):
+        super().setUp()
+        self.as_admin()
+
+    def new_account(self, **changes):
+        data = {"username": "kiel", "first_name": "Kiel", "last_name": "Bejasa", "role": "student",
+                "password1": "1", "password2": "1"}
+        data.update(changes)
+        return self.client.post(reverse("accounts"), data, follow=True)
+
+    def test_accounts_page_lists_both_demo_accounts_with_booking_counts(self):
+        page = self.client.get(reverse("accounts"))
+        self.assertContains(page, "admin1")
+        self.assertContains(page, "andrew")
+        self.assertEqual(page.context["rows"][1]["confirmed"], len(self.andrews))
+
+    def test_admin_creates_an_account_that_can_sign_in(self):
+        response = self.new_account()
+        self.assertContains(response, "Created the student account “kiel”")
+        user = get_user_model().objects.get(username="kiel")
+        self.assertFalse(user.is_staff)
+        self.assertNotEqual(user.password, "1")                     # stored as a hash
+        self.client.post(reverse("logout"))
+        response = self.client.post(reverse("login"), {"username": "kiel", "password": "1"}, follow=True)
+        self.assertContains(response, "Hi, Kiel!")
+
+    def test_new_admin_account(self):
+        self.new_account(username="cfmo2", role="admin")
+        self.assertTrue(get_user_model().objects.get(username="cfmo2").is_staff)
+
+    def test_account_form_errors(self):
+        response = self.new_account(username="Andrew")                   # taken (any capitalisation)
+        self.assertContains(response, "already taken")
+        response = self.new_account(password2="2")
+        self.assertContains(response, "don&#x27;t match")
+        response = self.new_account(username="bad name!")
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(get_user_model().objects.filter(username="bad name!").exists())
+
+    def test_delete_an_account_but_not_yourself(self):
+        response = self.client.post(reverse("delete_account", kwargs={"username": "admin1"}), follow=True)
+        self.assertContains(response, "You can&#x27;t delete the account you&#x27;re signed in with.")
+        response = self.client.post(reverse("delete_account", kwargs={"username": "andrew"}), follow=True)
+        self.assertContains(response, "Deleted the account “andrew”")
+        self.assertFalse(get_user_model().objects.filter(username="andrew").exists())
+        with services.manager() as m:                                   # bookings stay
+            self.assertEqual(len(m.search(owner="andrew", status="confirmed")), len(self.andrews))

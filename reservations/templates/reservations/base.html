@@ -1,0 +1,90 @@
+{% load static eaglespace %}<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}EagleSpace{% endblock %} · EagleSpace</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23001196'/%3E%3Ctext x='16' y='22' font-family='Georgia' font-size='15' font-weight='700' fill='white' text-anchor='middle'%3EES%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="{% static 'reservations/css/eaglespace.css' %}">
+</head>
+<body class="{% if is_admin %}is-admin{% endif %}">
+  <header class="topbar">
+    <div class="topbar__inner">
+      <a class="brand" href="{% url 'dashboard' %}" aria-label="EagleSpace home">
+        <span class="brand__mark">ES</span>
+        <span class="brand__text"><strong>EagleSpace</strong><small>Loyola Schools room reservations</small></span>
+      </a>
+      {% if user.is_authenticated %}
+        <nav class="nav" aria-label="Main">
+          <a href="{% url 'dashboard' %}" class="{% if current_page == 'dashboard' %}is-active{% endif %}">{% icon 'calendar' 17 %}<span>Dashboard</span></a>
+          <a href="{% url 'rooms' %}" class="{% if current_page == 'rooms' or current_page == 'room_schedule' %}is-active{% endif %}">{% icon 'door' 17 %}<span>Rooms</span></a>
+          <a href="{% url 'search' %}" class="{% if current_page == 'search' or current_page == 'reservation_detail' %}is-active{% endif %}">{% icon 'search' 17 %}<span>{% if is_admin %}Reservations{% else %}My reservations{% endif %}</span></a>
+          {% if is_admin %}
+            <a href="{% url 'accounts' %}" class="{% if current_page == 'accounts' %}is-active{% endif %}">{% icon 'users' 17 %}<span>Accounts</span></a>
+            <a href="{% url 'under_the_hood' %}" class="{% if current_page == 'under_the_hood' %}is-active{% endif %}">{% icon 'layers' 17 %}<span>Under the Hood</span></a>
+          {% endif %}
+        </nav>
+        <div class="topbar__actions">
+          {% if is_admin %}
+            <form method="post" action="{% url 'undo' %}">
+              {% csrf_token %}
+              <input type="hidden" name="next" value="{{ request.get_full_path }}">
+              <button type="submit" class="btn btn--outline-light btn--sm" {% if not undo_label %}disabled{% endif %}
+                      title="{% if undo_label %}Undo the {{ undo_label }}{% else %}Nothing to undo yet{% endif %}">
+                {% icon 'undo' 16 %} Undo
+              </button>
+            </form>
+          {% endif %}
+          <a class="btn btn--white btn--sm" href="{% url 'book' %}">{% icon 'plus' 16 %} Book a room</a>
+          <details class="user-menu">
+            <summary title="Signed in as {{ user.username }}" aria-label="Account menu">
+              <span class="avatar {% if is_admin %}avatar--admin{% endif %}">{{ display_name|initials }}</span>
+              <span class="role-pill">{% if is_admin %}{% icon 'shield' 13 %} Admin{% else %}Student{% endif %}</span>
+              {% icon 'chevron-down' 14 %}
+            </summary>
+            <div class="user-menu__panel">
+              <div class="user-menu__who">
+                <span class="avatar avatar--lg {% if is_admin %}avatar--admin{% endif %}">{{ display_name|initials }}</span>
+                <div><strong>{{ display_name }}</strong><small><span class="mono">{{ user.username }}</span> · {% if is_admin %}CFMO admin{% else %}Student{% endif %}</small></div>
+              </div>
+              <a href="{% url 'search' %}">{% icon 'search' 16 %} {% if is_admin %}All reservations{% else %}My reservations{% endif %}</a>
+              {% if is_admin %}<a href="{% url 'accounts' %}">{% icon 'users' 16 %} Accounts</a>{% endif %}
+              <form method="post" action="{% url 'logout' %}">
+                {% csrf_token %}
+                <button type="submit">{% icon 'logout' 16 %} Sign out</button>
+              </form>
+            </div>
+          </details>
+        </div>
+      {% else %}
+        <span class="spacer"></span>
+        <a class="btn btn--white btn--sm" href="{% url 'login' %}">{% icon 'user' 16 %} Sign in</a>
+      {% endif %}
+    </div>
+  </header>
+
+  <main class="page">
+    {% if messages or data_warnings %}
+      <div class="messages">
+        {% for warning in data_warnings %}
+          <div class="alert alert--warning" role="status">{% icon 'alert' 18 %}<span>{{ warning }}</span></div>
+        {% endfor %}
+        {% for message in messages %}
+          <div class="alert alert--{{ message.tags }}" role="status">
+            {% if message.tags == 'success' %}{% icon 'check' 18 %}{% elif message.tags == 'error' or message.tags == 'warning' %}{% icon 'alert' 18 %}{% else %}{% icon 'sparkle' 18 %}{% endif %}
+            <span>{{ message }}</span>
+            <button type="button" class="alert__close" data-dismiss aria-label="Dismiss">&times;</button>
+          </div>
+        {% endfor %}
+      </div>
+    {% endif %}
+    {% block content %}{% endblock %}
+  </main>
+
+  <footer class="footer">
+    EagleSpace · MSYS 30 final project by Kiel Bejasa and Andrew Zapico ·
+    A class project, not the official CFMO reservation portal. Rooms from the CFMO “Venue &amp; Equipment – LS Facilities” list.
+  </footer>
+  <script src="{% static 'reservations/js/eaglespace.js' %}"></script>
+</body>
+</html>

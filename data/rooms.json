@@ -1,0 +1,1028 @@
+[
+  {
+    "code": "Bel 102",
+    "building": "Bellarmine",
+    "type": "Classroom",
+    "capacity": 50,
+    "aircon": false,
+    "equipment": "LCD & Screen"
+  },
+  {
+    "code": "Bel 103 B",
+    "building": "Bellarmine",
+    "type": "Classroom",
+    "capacity": 50,
+    "aircon": false,
+    "equipment": "LCD & Screen"
+  },
+  {
+    "code": "Bel 103 C",
+    "building": "Bellarmine",
+    "type": "Classroom",
+    "capacity": 50,
+    "aircon": false,
+    "equipment": "LCD & Screen"
+  },
+  {
+    "code": "Bel 205",
+    "building": "Bellarmine",
+    "type": "Classroom",
+    "capacity": 50,
+    "aircon": false,
+    "equipment": "LCD & Screen"
+  },
+  {
+    "code": "Bel 206",
+    "building": "Bellarmine",
+    "type": "Classroom",
+    "capacity": 50,
+    "aircon": false,
+    "equipment": "LCD & Screen"
+  },
+  {
+    "code": "Bel 207",
+    "building": "Bellarmine",
+    "type": "Classroom",
+    "capacity": 50,
+    "aircon": false,
+    "equipment": "LCD & Screen"
+  },
+  {
+    "code": "Bel 208",
+    "building": "Bellarmine",
+    "type": "Classroom",
+    "capacity": 50,
+    "aircon": false,
+    "equipment": "LCD & Screen"
+  },
+  {
+    "code": "Bel 209",
+    "building": "Bellarmine",
+    "type": "Classroom",
+    "capacity": 50,
+    "aircon": false,
+    "equipment": "LCD & Screen"
+  },
+  {
+    "code": "Bel 210",
+    "building": "Bellarmine",
+    "type": "Classroom",
+    "capacity": 25,
+    "aircon": true,
+    "equipment": "LCD & Screen"
+  },
+  {
+    "code": "Bel 211",
+    "building": "Bellarmine",
+    "type": "Classroom",
+    "capacity": 25,
+    "aircon": true,
+    "equipment": "LCD & Screen"
+  },
+  {
+    "code": "Bel 212",
+    "building": "Bellarmine",
+    "type": "Classroom",
+    "capacity": 50,
+    "aircon": false,
+    "equipment": "LCD & Screen"
+  },
+  {
+    "code": "Bel 213",
+    "building": "Bellarmine",
+    "type": "Classroom",
+    "capacity": 50,
+    "aircon": false,
+    "equipment": "LCD & Screen"
+  },
+  {
+    "code": "Bel 306",
+    "building": "Bellarmine",
+    "type": "Classroom",
+    "capacity": 50,
+    "aircon": false,
+    "equipment": "LCD & Screen"
+  },
+  {
+    "code": "Bel 307",
+    "building": "Bellarmine",
+    "type": "Classroom",
+    "capacity": 50,
+    "aircon": false,
+    "equipment": "LCD & Screen"
+  },
+  {
+    "code": "Bel 308",
+    "building": "Bellarmine",
+    "type": "Classroom",
+    "capacity": 100,
+    "aircon": true,
+    "equipment": "LCD & Screen"
+  },
+  {
+    "code": "Bel 309",
+    "building": "Bellarmine",
+    "type": "Classroom",
+    "capacity": 50,
+    "aircon": false,
+    "equipment": "LCD & Screen"
+  },
+  {
+    "code": "Bel 310",
+    "building": "Bellarmine",
+    "type": "Classroom",
+    "capacity": 50,
+    "aircon": false,
+    "equipment": "LCD & Screen"
+  },
+  {
+    "code": "Bel 311",
+    "building": "Bellarmine",
+    "type": "Classroom",
+    "capacity": 50,
+    "aircon": false,
+    "equipment": "LCD & Screen"
+  },
+  {
+    "code": "Bel 312",
+    "building": "Bellarmine",
+    "type": "Classroom",
+    "capacity": 30,
+    "aircon": false,
+    "equipment": "LCD & Screen"
+  },
+  {
+    "code": "Bel 313",
+    "building": "Bellarmine",
+    "type": "Classroom",
+    "capacity": 80,
+    "aircon": false,
+    "equipment": "LCD & Screen"
+  },
+  {
+    "code": "Bellarmine Field",
+    "building": "Bellarmine Field",
+    "type": "Field",
+    "capacity": 5000,
+    "aircon": false,
+    "equipment": ""
+  },
+  {
+    "code": "B 103",
+    "building": "Berchmans",
+    "type": "Classroom",
+    "capacity": 50,
+    "aircon": true,
+    "equipment": "LCD & Screen"
+  },
+  {
+    "code": "B 104",
+    "building": "Berchmans",
+    "type": "Classroom",
+    "capacity": 50,
+    "aircon": true,
+    "equipment": "LCD & Screen"
+  },
+  {
+    "code": "B 105",
+    "building": "Berchmans",
+    "type": "Classroom",
+    "capacity": 50,
+    "aircon": true,
+    "equipment": "LCD & Screen"
+  },
+  {
+    "code": "B 106",
+    "building": "Berchmans",
+    "type": "Classroom",
+    "capacity": 50,
+    "aircon": true,
+    "equipment": "LCD & Screen"
+  },
+  {
+    "code": "B 205",
+    "building": "Berchmans",
+    "type": "Classroom",
+    "capacity": 50,
+    "aircon": true,
+    "equipment": "LCD & Screen"
+  },
+  {
+    "code": "B 206",
+    "building": "Berchmans",
+    "type": "Classroom",
+    "capacity": 50,
+    "aircon": true,
+    "equipment": "LCD & Screen"
+  },
+  {
+    "code": "B 207",
+    "building": "Berchmans",
+    "type": "Classroom",
+    "capacity": 50,
+    "aircon": true,
+    "equipment": "LCD & Screen"
+  },
+  {
+    "code": "B 208",
+    "building": "Berchmans",
+    "type": "Classroom",
+    "capacity": 50,
+    "aircon": true,
+    "equipment": "LCD & Screen"
+  },
+  {
+    "code": "B 209",
+    "building": "Berchmans",
+    "type": "Classroom",
+    "capacity": 50,
+    "aircon": true,
+    "equipment": "LCD & Screen"
+  },
+  {
+    "code": "B 305",
+    "building": "Berchmans",
+    "type": "Classroom",
+    "capacity": 50,
+    "aircon": true,
+    "equipment": "LCD & Screen"
+  },
+  {
+    "code": "B 306",
+    "building": "Berchmans",
+    "type": "Classroom",
+    "capacity": 50,
+    "aircon": true,
+    "equipment": "LCD & Screen"
+  },
+  {
+    "code": "B 307",
+    "building": "Berchmans",
+    "type": "Classroom",
+    "capacity": 50,
+    "aircon": true,
+    "equipment": "LCD & Screen"
+  },
+  {
+    "code": "B 308",
+    "building": "Berchmans",
+    "type": "Classroom",
+    "capacity": 50,
+    "aircon": true,
+    "equipment": "LCD & Screen"
+  },
+  {
+    "code": "B 309",
+    "building": "Berchmans",
+    "type": "Classroom",
+    "capacity": 50,
+    "aircon": true,
+    "equipment": "LCD & Screen"
+  },
+  {
+    "code": "CTC 102",
+    "building": "CTC",
+    "type": "Classroom",
+    "capacity": 80,
+    "aircon": true,
+    "equipment": "LCD & Screen"
+  },
+  {
+    "code": "CTC 103",
+    "building": "CTC",
+    "type": "Classroom",
+    "capacity": 50,
+    "aircon": true,
+    "equipment": "LCD & Screen"
+  },
+  {
+    "code": "CTC 104",
+    "building": "CTC",
+    "type": "Classroom",
+    "capacity": 50,
+    "aircon": true,
+    "equipment": "LCD & Screen"
+  },
+  {
+    "code": "CTC 105",
+    "building": "CTC",
+    "type": "Classroom",
+    "capacity": 90,
+    "aircon": true,
+    "equipment": "LCD & Screen"
+  },
+  {
+    "code": "CTC 106",
+    "building": "CTC",
+    "type": "Classroom",
+    "capacity": 50,
+    "aircon": true,
+    "equipment": "LCD & Screen"
+  },
+  {
+    "code": "CTC 107",
+    "building": "CTC",
+    "type": "Classroom",
+    "capacity": 50,
+    "aircon": true,
+    "equipment": "LCD & Screen"
+  },
+  {
+    "code": "CTC 118",
+    "building": "CTC",
+    "type": "Classroom",
+    "capacity": 60,
+    "aircon": true,
+    "equipment": "LCD & Screen"
+  },
+  {
+    "code": "CTC 202",
+    "building": "CTC",
+    "type": "Classroom",
+    "capacity": 50,
+    "aircon": true,
+    "equipment": "LCD & Screen"
+  },
+  {
+    "code": "CTC 203",
+    "building": "CTC",
+    "type": "Classroom",
+    "capacity": 50,
+    "aircon": true,
+    "equipment": "LCD & Screen"
+  },
+  {
+    "code": "CTC 204",
+    "building": "CTC",
+    "type": "Classroom",
+    "capacity": 50,
+    "aircon": true,
+    "equipment": "LCD & Screen"
+  },
+  {
+    "code": "CTC 205",
+    "building": "CTC",
+    "type": "Classroom",
+    "capacity": 50,
+    "aircon": true,
+    "equipment": "LCD & Screen"
+  },
+  {
+    "code": "CTC 206",
+    "building": "CTC",
+    "type": "Classroom",
+    "capacity": 50,
+    "aircon": true,
+    "equipment": "LCD & Screen"
+  },
+  {
+    "code": "CTC 301",
+    "building": "CTC",
+    "type": "Classroom",
+    "capacity": 50,
+    "aircon": true,
+    "equipment": "LCD & Screen"
+  },
+  {
+    "code": "CTC 302",
+    "building": "CTC",
+    "type": "Classroom",
+    "capacity": 50,
+    "aircon": true,
+    "equipment": "LCD & Screen"
+  },
+  {
+    "code": "CTC 303",
+    "building": "CTC",
+    "type": "Classroom",
+    "capacity": 50,
+    "aircon": true,
+    "equipment": "LCD & Screen"
+  },
+  {
+    "code": "CTC 304",
+    "building": "CTC",
+    "type": "Classroom",
+    "capacity": 50,
+    "aircon": true,
+    "equipment": "LCD & Screen"
+  },
+  {
+    "code": "CTC 305",
+    "building": "CTC",
+    "type": "Classroom",
+    "capacity": 50,
+    "aircon": true,
+    "equipment": "LCD & Screen"
+  },
+  {
+    "code": "CTC 306",
+    "building": "CTC",
+    "type": "Classroom",
+    "capacity": 50,
+    "aircon": true,
+    "equipment": "LCD & Screen"
+  },
+  {
+    "code": "CTC 307",
+    "building": "CTC",
+    "type": "Classroom",
+    "capacity": 50,
+    "aircon": true,
+    "equipment": "LCD & Screen"
+  },
+  {
+    "code": "CTC 308",
+    "building": "CTC",
+    "type": "Classroom",
+    "capacity": 50,
+    "aircon": true,
+    "equipment": "LCD & Screen"
+  },
+  {
+    "code": "CTC 404",
+    "building": "CTC",
+    "type": "Classroom",
+    "capacity": 50,
+    "aircon": true,
+    "equipment": "LCD & Screen"
+  },
+  {
+    "code": "CTC 405",
+    "building": "CTC",
+    "type": "Classroom",
+    "capacity": 50,
+    "aircon": true,
+    "equipment": "LCD & Screen"
+  },
+  {
+    "code": "CTC 406",
+    "building": "CTC",
+    "type": "Classroom",
+    "capacity": 50,
+    "aircon": true,
+    "equipment": "LCD & Screen"
+  },
+  {
+    "code": "CTC 407",
+    "building": "CTC",
+    "type": "Classroom",
+    "capacity": 50,
+    "aircon": true,
+    "equipment": "LCD & Screen"
+  },
+  {
+    "code": "CTC 408",
+    "building": "CTC",
+    "type": "Classroom",
+    "capacity": 50,
+    "aircon": true,
+    "equipment": "LCD & Screen"
+  },
+  {
+    "code": "RMT",
+    "name": "Rizal Mini Theatre",
+    "building": "Faber Hall",
+    "type": "Theater",
+    "capacity": 200,
+    "aircon": true,
+    "equipment": ""
+  },
+  {
+    "code": "F 113",
+    "building": "Faura",
+    "type": "Classroom",
+    "capacity": 50,
+    "aircon": true,
+    "equipment": "LCD & Screen"
+  },
+  {
+    "code": "F 114",
+    "building": "Faura",
+    "type": "Classroom",
+    "capacity": 50,
+    "aircon": true,
+    "equipment": "LCD & Screen"
+  },
+  {
+    "code": "F 115",
+    "building": "Faura",
+    "type": "Classroom",
+    "capacity": 50,
+    "aircon": false,
+    "equipment": "LCD & Screen"
+  },
+  {
+    "code": "F 116",
+    "building": "Faura",
+    "type": "Classroom",
+    "capacity": 50,
+    "aircon": true,
+    "equipment": "LCD & Screen"
+  },
+  {
+    "code": "F 304",
+    "building": "Faura",
+    "type": "Lecture Room",
+    "capacity": 50,
+    "aircon": true,
+    "equipment": "LCD & Screen"
+  },
+  {
+    "code": "F AVR",
+    "name": "Faura AVR",
+    "building": "Faura",
+    "type": "Lecture Hall",
+    "capacity": 100,
+    "aircon": true,
+    "equipment": "LCD, screen, mic, computer, clicker",
+    "special": true
+  },
+  {
+    "code": "Foyers",
+    "name": "SS/Sec Foyers",
+    "building": "Foyers",
+    "type": "Foyer",
+    "capacity": 100,
+    "aircon": false,
+    "equipment": ""
+  },
+  {
+    "code": "G 303",
+    "building": "Gonzaga",
+    "type": "Classroom",
+    "capacity": 50,
+    "aircon": true,
+    "equipment": "LCD & Screen"
+  },
+  {
+    "code": "G 304",
+    "building": "Gonzaga",
+    "type": "Classroom",
+    "capacity": 50,
+    "aircon": true,
+    "equipment": "LCD & Screen"
+  },
+  {
+    "code": "G 305",
+    "building": "Gonzaga",
+    "type": "Classroom",
+    "capacity": 50,
+    "aircon": true,
+    "equipment": "LCD & Screen"
+  },
+  {
+    "code": "G 306",
+    "building": "Gonzaga",
+    "type": "Theater",
+    "capacity": 80,
+    "aircon": true,
+    "equipment": ""
+  },
+  {
+    "code": "G 310",
+    "building": "Gonzaga",
+    "type": "Exhibit Hall",
+    "capacity": 100,
+    "aircon": false,
+    "equipment": ""
+  },
+  {
+    "code": "G 311",
+    "building": "Gonzaga",
+    "type": "Dance Studio",
+    "capacity": 60,
+    "aircon": false,
+    "equipment": ""
+  },
+  {
+    "code": "G 312",
+    "building": "Gonzaga",
+    "type": "Classroom",
+    "capacity": 30,
+    "aircon": true,
+    "equipment": "LCD & Screen"
+  },
+  {
+    "code": "K 201",
+    "building": "Kostka",
+    "type": "Classroom",
+    "capacity": 50,
+    "aircon": false,
+    "equipment": "LCD & Screen"
+  },
+  {
+    "code": "K 202",
+    "building": "Kostka",
+    "type": "Classroom",
+    "capacity": 50,
+    "aircon": false,
+    "equipment": "LCD & Screen"
+  },
+  {
+    "code": "K 203",
+    "building": "Kostka",
+    "type": "Classroom",
+    "capacity": 50,
+    "aircon": false,
+    "equipment": "LCD & Screen"
+  },
+  {
+    "code": "K 204",
+    "building": "Kostka",
+    "type": "Classroom",
+    "capacity": 50,
+    "aircon": false,
+    "equipment": "LCD & Screen"
+  },
+  {
+    "code": "K 301",
+    "building": "Kostka",
+    "type": "Classroom",
+    "capacity": 50,
+    "aircon": false,
+    "equipment": "LCD & Screen"
+  },
+  {
+    "code": "K 302",
+    "building": "Kostka",
+    "type": "Classroom",
+    "capacity": 50,
+    "aircon": false,
+    "equipment": "LCD & Screen"
+  },
+  {
+    "code": "K 303",
+    "building": "Kostka",
+    "type": "Classroom",
+    "capacity": 50,
+    "aircon": false,
+    "equipment": "LCD & Screen"
+  },
+  {
+    "code": "K 304",
+    "building": "Kostka",
+    "type": "Classroom",
+    "capacity": 50,
+    "aircon": true,
+    "equipment": "LCD & Screen"
+  },
+  {
+    "code": "LH 111",
+    "name": "Leong Hall Auditorium",
+    "building": "Leong Hall",
+    "type": "Auditorium",
+    "capacity": 476,
+    "aircon": true,
+    "equipment": "LCD, screen, computer, mics, clicker"
+  },
+  {
+    "code": "Colayco Pavilion",
+    "building": "MVP",
+    "type": "Pavilion",
+    "capacity": 120,
+    "aircon": false,
+    "equipment": ""
+  },
+  {
+    "code": "MVP Roofdeck",
+    "building": "MVP",
+    "type": "Roofdeck",
+    "capacity": 300,
+    "aircon": false,
+    "equipment": ""
+  },
+  {
+    "code": "FA Annex 101",
+    "building": "Old Comm",
+    "type": "Classroom",
+    "capacity": 35,
+    "aircon": true,
+    "equipment": "LCD & Screen"
+  },
+  {
+    "code": "FA Annex 104",
+    "building": "Old Comm",
+    "type": "Classroom",
+    "capacity": 30,
+    "aircon": true,
+    "equipment": "LCD & Screen"
+  },
+  {
+    "code": "FA Annex 106",
+    "building": "Old Comm",
+    "type": "Classroom",
+    "capacity": 35,
+    "aircon": true,
+    "equipment": "LCD & Screen"
+  },
+  {
+    "code": "SOM 102",
+    "building": "SOM",
+    "type": "Classroom",
+    "capacity": 44,
+    "aircon": true,
+    "equipment": "LCD & Screen"
+  },
+  {
+    "code": "SOM 103",
+    "building": "SOM",
+    "type": "Classroom",
+    "capacity": 40,
+    "aircon": true,
+    "equipment": "LCD & Screen"
+  },
+  {
+    "code": "SOM 104",
+    "building": "SOM",
+    "type": "Classroom",
+    "capacity": 22,
+    "aircon": true,
+    "equipment": "LCD & Screen"
+  },
+  {
+    "code": "SOM 105",
+    "building": "SOM",
+    "type": "Classroom",
+    "capacity": 50,
+    "aircon": true,
+    "equipment": "LCD & Screen"
+  },
+  {
+    "code": "SOM 106",
+    "building": "SOM",
+    "type": "Classroom",
+    "capacity": 50,
+    "aircon": true,
+    "equipment": "LCD & Screen"
+  },
+  {
+    "code": "SOM 111",
+    "name": "Ching Tan Room",
+    "building": "SOM",
+    "type": "Case Study Room",
+    "capacity": 98,
+    "aircon": true,
+    "equipment": "LCD, screen, mic",
+    "special": true
+  },
+  {
+    "code": "SOM 202",
+    "building": "SOM",
+    "type": "Classroom",
+    "capacity": 50,
+    "aircon": true,
+    "equipment": "LCD & Screen"
+  },
+  {
+    "code": "SOM 203",
+    "building": "SOM",
+    "type": "Classroom",
+    "capacity": 50,
+    "aircon": true,
+    "equipment": "LCD & Screen"
+  },
+  {
+    "code": "SOM 204",
+    "building": "SOM",
+    "type": "Classroom",
+    "capacity": 50,
+    "aircon": true,
+    "equipment": "LCD & Screen"
+  },
+  {
+    "code": "SOM 205",
+    "building": "SOM",
+    "type": "Classroom",
+    "capacity": 50,
+    "aircon": true,
+    "equipment": "LCD & Screen"
+  },
+  {
+    "code": "SOM 210",
+    "building": "SOM",
+    "type": "Classroom",
+    "capacity": 58,
+    "aircon": true,
+    "equipment": "LCD,Screen,Mic"
+  },
+  {
+    "code": "SOM 211",
+    "building": "SOM",
+    "type": "Classroom",
+    "capacity": 58,
+    "aircon": true,
+    "equipment": "LCD,Screen,Mic"
+  },
+  {
+    "code": "SOM 302",
+    "building": "SOM",
+    "type": "Classroom",
+    "capacity": 50,
+    "aircon": true,
+    "equipment": "LCD & Screen"
+  },
+  {
+    "code": "SOM 303",
+    "building": "SOM",
+    "type": "Classroom",
+    "capacity": 40,
+    "aircon": true,
+    "equipment": "LCD & Screen"
+  },
+  {
+    "code": "SOM 304",
+    "building": "SOM",
+    "type": "Classroom",
+    "capacity": 40,
+    "aircon": true,
+    "equipment": "LCD & Screen"
+  },
+  {
+    "code": "SOM 305",
+    "building": "SOM",
+    "type": "Classroom",
+    "capacity": 40,
+    "aircon": true,
+    "equipment": "LCD & Screen"
+  },
+  {
+    "code": "C 109",
+    "building": "Schmitt",
+    "type": "Classroom",
+    "capacity": 80,
+    "aircon": true,
+    "equipment": "LCD & Screen"
+  },
+  {
+    "code": "C 114",
+    "building": "Schmitt",
+    "type": "Classroom",
+    "capacity": 45,
+    "aircon": true,
+    "equipment": "LCD & Screen"
+  },
+  {
+    "code": "Escaler",
+    "name": "Escaler Hall",
+    "building": "Sec A",
+    "type": "Lecture Hall",
+    "capacity": 250,
+    "aircon": true,
+    "equipment": "LCD, screen, mics, computer, clicker",
+    "special": true
+  },
+  {
+    "code": "Sec A 116",
+    "building": "Sec A",
+    "type": "Classroom",
+    "capacity": 50,
+    "aircon": true,
+    "equipment": "LCD & Screen"
+  },
+  {
+    "code": "Sec A 117",
+    "building": "Sec A",
+    "type": "Classroom",
+    "capacity": 50,
+    "aircon": true,
+    "equipment": "LCD & Screen"
+  },
+  {
+    "code": "Sec A 118",
+    "building": "Sec A",
+    "type": "Classroom",
+    "capacity": 50,
+    "aircon": true,
+    "equipment": "LCD & Screen"
+  },
+  {
+    "code": "Sec A 123",
+    "building": "Sec A",
+    "type": "Classroom",
+    "capacity": 50,
+    "aircon": true,
+    "equipment": "LCD & Screen"
+  },
+  {
+    "code": "Sec A 124",
+    "building": "Sec A",
+    "type": "Classroom",
+    "capacity": 50,
+    "aircon": true,
+    "equipment": "LCD & Screen"
+  },
+  {
+    "code": "Sec A 202",
+    "building": "Sec A",
+    "type": "Seminar Room",
+    "capacity": 50,
+    "aircon": true,
+    "equipment": "LCD & Screen"
+  },
+  {
+    "code": "Sec A 203",
+    "building": "Sec A",
+    "type": "Seminar Room",
+    "capacity": 50,
+    "aircon": true,
+    "equipment": "LCD & Screen"
+  },
+  {
+    "code": "Sec A 204",
+    "building": "Sec A",
+    "type": "Seminar Room",
+    "capacity": 50,
+    "aircon": true,
+    "equipment": "LCD & Screen"
+  },
+  {
+    "code": "Sec A 205",
+    "building": "Sec A",
+    "type": "Seminar Room",
+    "capacity": 50,
+    "aircon": true,
+    "equipment": "LCD & Screen"
+  },
+  {
+    "code": "Sec A 208",
+    "building": "Sec A",
+    "type": "Classroom",
+    "capacity": 50,
+    "aircon": true,
+    "equipment": "LCD & Screen"
+  },
+  {
+    "code": "Sec A 209",
+    "building": "Sec A",
+    "type": "Classroom",
+    "capacity": 50,
+    "aircon": true,
+    "equipment": "LCD & Screen"
+  },
+  {
+    "code": "Sec A 210",
+    "building": "Sec A",
+    "type": "Classroom",
+    "capacity": 50,
+    "aircon": true,
+    "equipment": "LCD & Screen"
+  },
+  {
+    "code": "Sec A 214",
+    "building": "Sec A",
+    "type": "Classroom",
+    "capacity": 50,
+    "aircon": true,
+    "equipment": "LCD & Screen"
+  },
+  {
+    "code": "Sec A 215",
+    "building": "Sec A",
+    "type": "Classroom",
+    "capacity": 50,
+    "aircon": true,
+    "equipment": "LCD & Screen"
+  },
+  {
+    "code": "Sec B 201A",
+    "building": "Sec B",
+    "type": "Lecture Hall",
+    "capacity": 100,
+    "aircon": true,
+    "equipment": "LCD & Screen, Mic"
+  },
+  {
+    "code": "Sec C 201A",
+    "building": "Sec C",
+    "type": "Lecture Hall",
+    "capacity": 100,
+    "aircon": true,
+    "equipment": "LCD & Screen, Mic"
+  },
+  {
+    "code": "Sec Field",
+    "building": "Sec Field",
+    "type": "Field",
+    "capacity": 500,
+    "aircon": false,
+    "equipment": ""
+  },
+  {
+    "code": "SS 101",
+    "name": "CSR",
+    "building": "Soc Sci",
+    "type": "Case Study Room",
+    "capacity": 70,
+    "aircon": true,
+    "equipment": "LCD & Screen"
+  },
+  {
+    "code": "SS 280",
+    "building": "Soc Sci",
+    "type": "Comm. Classroom",
+    "capacity": 56,
+    "aircon": true,
+    "equipment": "LCD & Screen"
+  }
+]

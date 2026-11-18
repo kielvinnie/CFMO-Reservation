@@ -1,0 +1,15 @@
+{% extends "reservations/base.html" %}
+{% load eaglespace %}
+{% block title %}{{ title }}{% endblock %}
+
+{% block content %}
+<section class="card not-found">
+  <div class="big">404</div>
+  <h1>{{ title }}</h1>
+  <p>{{ message }}</p>
+  <div class="row" style="justify-content: center">
+    <a class="btn" href="{% url 'dashboard' %}">{% icon 'calendar' 16 %} Go to the dashboard</a>
+    {% if user.is_authenticated %}<a class="btn btn--secondary" href="{% url 'search' %}">{% icon 'search' 16 %} {% if is_admin %}Search reservations{% else %}My reservations{% endif %}</a>{% endif %}
+  </div>
+</section>
+{% endblock %}

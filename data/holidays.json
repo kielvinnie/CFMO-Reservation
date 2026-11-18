@@ -1,0 +1,10 @@
+{
+  "note": "Days that don't count as working days when checking the 3-clear-working-day rule (Sundays are skipped automatically). These are the fixed-date Philippine holidays set by law; add special non-working days and university holidays as they are announced.",
+  "holidays": [
+    {"date": "2026-11-30", "name": "Bonifacio Day"},
+    {"date": "2026-12-08", "name": "Feast of the Immaculate Conception"},
+    {"date": "2026-12-25", "name": "Christmas Day"},
+    {"date": "2026-12-30", "name": "Rizal Day"},
+    {"date": "2027-01-01", "name": "New Year's Day"}
+  ]
+}

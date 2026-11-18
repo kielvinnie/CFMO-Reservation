@@ -1,0 +1,121 @@
+{
+  // Open this file in VS Code (File > Open Workspace from File..., or double-click it).
+  // It holds the run/debug configs, tasks and settings for EagleSpace.
+  "folders": [
+    { "path": "." }
+  ],
+
+  "settings": {
+    // Use the project's virtual environment (the one with Django in it).
+    "python.defaultInterpreterPath": "${workspaceFolder}\\venv\\Scripts\\python.exe",
+    "python.terminal.activateEnvironment": true,
+
+    // Testing panel (beaker icon): runs the core tests in the tests/ folder.
+    // The screen tests need Django's runner: use "python manage.py test".
+    "python.testing.unittestEnabled": true,
+    "python.testing.pytestEnabled": false,
+    "python.testing.unittestArgs": ["-v", "-s", "./tests", "-t", ".", "-p", "test_*.py"],
+
+    "files.exclude": { "**/__pycache__": true },
+    "search.exclude": { "venv/**": true }
+  },
+
+  // Press F5 (or open Run and Debug) and pick one of these.
+  "launch": {
+    "version": "0.2.0",
+    "configurations": [
+      {
+        // Runs "python manage.py migrate" first (it is quick and safe to repeat),
+        // so the login accounts admin1 / 1 and andrew / 1 always exist.
+        "name": "EagleSpace: Run server",
+        "type": "debugpy",
+        "request": "launch",
+        "program": "${workspaceFolder}/manage.py",
+        "args": ["runserver"],
+        "django": true,
+        "justMyCode": true,
+        "preLaunchTask": "EagleSpace: Set up accounts (migrate)"
+      },
+      {
+        "name": "EagleSpace: Run all tests",
+        "type": "debugpy",
+        "request": "launch",
+        "program": "${workspaceFolder}/manage.py",
+        "args": ["test"],
+        "django": true,
+        "console": "integratedTerminal"
+      },
+      {
+        "name": "EagleSpace: Reset demo data",
+        "type": "debugpy",
+        "request": "launch",
+        "program": "${workspaceFolder}/manage.py",
+        "args": ["reset_demo_data"],
+        "django": true,
+        "console": "integratedTerminal"
+      },
+      {
+        "name": "EagleSpace: Benchmarks",
+        "type": "debugpy",
+        "request": "launch",
+        "program": "${workspaceFolder}/benchmarks/benchmark.py",
+        "console": "integratedTerminal"
+      }
+    ]
+  },
+
+  // Terminal > Run Task... and pick one of these.
+  "tasks": {
+    "version": "2.0.0",
+    "tasks": [
+      {
+        "label": "EagleSpace: Set up accounts (migrate)",
+        "type": "process",
+        "command": "${command:python.interpreterPath}",
+        "args": ["manage.py", "migrate"],
+        "options": { "cwd": "${workspaceFolder}" },
+        "problemMatcher": []
+      },
+      {
+        "label": "EagleSpace: Run server",
+        "type": "process",
+        "command": "${command:python.interpreterPath}",
+        "args": ["manage.py", "runserver"],
+        "options": { "cwd": "${workspaceFolder}" },
+        "dependsOn": ["EagleSpace: Set up accounts (migrate)"],
+        "isBackground": true,
+        "problemMatcher": [],
+        "group": { "kind": "build", "isDefault": true }
+      },
+      {
+        "label": "EagleSpace: Run all tests",
+        "type": "process",
+        "command": "${command:python.interpreterPath}",
+        "args": ["manage.py", "test"],
+        "options": { "cwd": "${workspaceFolder}" },
+        "problemMatcher": [],
+        "group": { "kind": "test", "isDefault": true }
+      },
+      {
+        "label": "EagleSpace: Reset demo data",
+        "type": "process",
+        "command": "${command:python.interpreterPath}",
+        "args": ["manage.py", "reset_demo_data"],
+        "options": { "cwd": "${workspaceFolder}" },
+        "problemMatcher": []
+      },
+      {
+        "label": "EagleSpace: Benchmarks",
+        "type": "process",
+        "command": "${command:python.interpreterPath}",
+        "args": ["benchmarks/benchmark.py"],
+        "options": { "cwd": "${workspaceFolder}" },
+        "problemMatcher": []
+      }
+    ]
+  },
+
+  "extensions": {
+    "recommendations": ["ms-python.python", "ms-python.debugpy", "batisteo.vscode-django"]
+  }
+}

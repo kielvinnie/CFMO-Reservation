@@ -1,0 +1,95 @@
+{% extends "reservations/base.html" %}
+{% load eaglespace %}
+{% block title %}My dashboard{% endblock %}
+
+{% block content %}
+<section class="hero card--blue">
+  <div>
+    <div class="eyebrow" style="color: var(--blue-200)">{{ today|date:"l, F j, Y" }}</div>
+    <h1>Hi, {{ user.first_name|default:user.username }}! Where do you need a room?</h1>
+    <p>You can book {{ earliest|date:"D, M j" }} onward: the CFMO asks for at least 3 clear working days' notice.</p>
+  </div>
+  <div class="hero__actions">
+    <a class="btn btn--white btn--lg" href="{% url 'book' %}">{% icon 'plus' 18 %} Book a room</a>
+    <a class="btn btn--outline-light btn--lg" href="{% url 'rooms' %}">{% icon 'door' 18 %} Browse rooms</a>
+  </div>
+</section>
+
+<div class="grid grid--4" style="margin-bottom: 22px">
+  <div class="card stat">
+    <span class="stat__label">{% icon 'calendar' 16 %} Coming up</span>
+    <span class="stat__value">{{ upcoming_total }}</span>
+    <span class="stat__note">confirmed booking{{ upcoming_total|pluralize }} still ahead</span>
+  </div>
+  <div class="card stat">
+    <span class="stat__label">{% icon 'queue' 16 %} Waiting for a slot</span>
+    <span class="stat__value">{{ waiting|length }}</span>
+    <span class="stat__note">booked for you if it frees up</span>
+  </div>
+  <div class="card stat">
+    <span class="stat__label">{% icon 'check' 16 %} All my bookings</span>
+    <span class="stat__value">{{ confirmed }}</span>
+    <span class="stat__note">confirmed · {{ cancelled }} cancelled</span>
+  </div>
+  <div class="card stat">
+    <span class="stat__label">{% icon 'door' 16 %} Rooms</span>
+    <span class="stat__value">{{ room_count }}</span>
+    <span class="stat__note">in {{ building_count }} buildings and venues</span>
+  </div>
+</div>
+
+<div class="grid grid--main">
+  <section class="card">
+    <div class="card__head">
+      <h2>{% icon 'clock' 18 %} My next bookings</h2>
+      <a class="btn btn--ghost btn--sm" href="{% url 'search' %}">All my reservations {% icon 'arrow-right' 15 %}</a>
+    </div>
+    <div class="card__body">
+      {% if upcoming %}
+        <ul class="booking-list">
+          {% for b in upcoming %}{% include "reservations/_upcoming_row.html" %}{% endfor %}
+        </ul>
+      {% else %}
+        <div class="empty"><strong>No upcoming bookings.</strong>Book a room and it will show up here.</div>
+      {% endif %}
+    </div>
+    <div class="card__foot">The soonest {{ upcoming|length }}, popped from a min-heap of your {{ heap_info.0 }} upcoming booking{{ heap_info.0|pluralize }} ({{ heap_info.1 }} comparison{{ heap_info.1|pluralize }} to build it).</div>
+  </section>
+
+  <div class="stack">
+    <section class="card">
+      <div class="card__head"><h2>{% icon 'queue' 18 %} My waitlist requests</h2></div>
+      <div class="card__body">
+        {% if waiting %}
+          <ul class="booking-list">
+            {% for entry, place, length in waiting %}
+              <li class="booking booking--compact">
+                <div class="booking__time">{{ entry.request.date|niceday }}<small>{{ entry.request|timespan }}</small></div>
+                <div>
+                  <a class="booking__title" href="{% url 'room_schedule' entry.request.room %}?date={{ entry.request.date }}">{{ entry.request.room }}</a>
+                  <div class="booking__meta"><span>{{ entry.request.title|default:entry.request.purpose }}</span></div>
+                </div>
+                <span class="badge badge--waitlist">#{{ place }} of {{ length }}</span>
+              </li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          <div class="empty"><strong>You're not waiting for anything.</strong>If the slot you want is taken, you can join its waitlist.</div>
+        {% endif %}
+      </div>
+      <div class="card__foot">Each room has its own queue for the day, served first come, first served.</div>
+    </section>
+
+    <section class="card">
+      <div class="card__head"><h2>{% icon 'list' 18 %} Before you book</h2></div>
+      <div class="card__body">
+        <ul class="rules">
+          <li><span class="rule-icon">{% icon 'calendar' 16 %}</span><div><strong>3 working days ahead</strong>Sundays and holidays don't count. Up to a month ahead.</div></li>
+          <li><span class="rule-icon">{% icon 'clock' 16 %}</span><div><strong>7:30 AM to 9:00 PM</strong>In 30-minute steps. Back-to-back bookings are fine.</div></li>
+          <li><span class="rule-icon">{% icon 'users' 16 %}</span><div><strong>Fit the room</strong>Participants can't be more than the room's seats.</div></li>
+        </ul>
+      </div>
+    </section>
+  </div>
+</div>
+{% endblock %}

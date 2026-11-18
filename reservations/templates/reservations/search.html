@@ -1,0 +1,97 @@
+{% extends "reservations/base.html" %}
+{% load eaglespace %}
+{% block title %}{% if is_admin %}Reservations{% else %}My reservations{% endif %}{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <div>
+    <div class="eyebrow">Search and sort</div>
+    {% if is_admin %}
+      <h1>Reservations</h1>
+      <p>Everyone's bookings. Filter by room, date or requester, then choose an order. Every filter runs a linear search over all records.</p>
+    {% else %}
+      <h1>My reservations</h1>
+      <p>Everything you've booked, including past and cancelled ones. Filter by room or date, then choose an order.</p>
+    {% endif %}
+  </div>
+  {% if not is_admin %}<a class="btn btn--lg" href="{% url 'book' %}">{% icon 'plus' 18 %} Book a room</a>{% endif %}
+</div>
+
+<section class="card" style="margin-bottom: 20px">
+  <div class="card__body">
+    <form method="get" class="filters">
+      <div class="field">
+        <label for="room">Room</label>
+        <select class="input" id="room" name="room">
+          <option value="">Any room</option>
+          {% for r in rooms %}<option value="{{ r.code }}" {% if r.code == room %}selected{% endif %}>{{ r.code }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="field">
+        <label for="date">Date</label>
+        <input class="input" type="date" id="date" name="date" value="{{ date }}">
+      </div>
+      {% if is_admin %}
+        <div class="field field--grow">
+          <label for="requester">Requester or organization</label>
+          <input class="input" id="requester" name="requester" value="{{ requester }}" placeholder="Part of a name is enough">
+        </div>
+      {% endif %}
+      <div class="field">
+        <label for="status">Status</label>
+        <select class="input" id="status" name="status">
+          <option value="" {% if not status %}selected{% endif %}>Any status</option>
+          <option value="confirmed" {% if status == 'confirmed' %}selected{% endif %}>Confirmed</option>
+          <option value="cancelled" {% if status == 'cancelled' %}selected{% endif %}>Cancelled</option>
+        </select>
+      </div>
+      <div class="field field--wide">
+        <label for="sort">Order by</label>
+        <select class="input" id="sort" name="sort">
+          {% for key, label, algorithm in orders %}<option value="{{ key }}" {% if key == order %}selected{% endif %}>{{ label }} · {{ algorithm }}</option>{% endfor %}
+        </select>
+      </div>
+      <button class="btn" type="submit">{% icon 'search' 16 %} Search</button>
+      {% if filtered or order != 'datetime' %}<a class="btn btn--ghost" href="{% url 'search' %}">Clear</a>{% endif %}
+    </form>
+  </div>
+</section>
+
+<section class="card">
+  <div class="card__head">
+    <h2>{{ results|length }} reservation{{ results|length|pluralize }}</h2>
+    <span class="muted" style="font-size: 13px">
+      Linear search checked all {{ search_info.1 }} record{{ search_info.1|pluralize }}{% if not is_admin %} for yours{% endif %} ·
+      {{ sort_info.0 }} by {{ sort_info.1|lower }}: {{ sort_info.2 }} comparison{{ sort_info.2|pluralize }}
+    </span>
+  </div>
+  <div class="card__body" style="padding: 14px 0 0">
+    <div class="table-wrap">
+      <table class="table">
+        <thead>
+          <tr><th>Ref</th><th>Date</th><th>Time</th><th>Room</th><th>Requester</th><th>Purpose</th><th class="num">People</th><th>Status</th></tr>
+        </thead>
+        <tbody>
+          {% for r in results %}
+            <tr class="{% if not r.is_active %}is-cancelled{% endif %}">
+              <td class="nowrap"><a class="ref" href="{% url 'reservation_detail' r.ref %}">{{ r.ref }}</a></td>
+              <td class="nowrap">{{ r.date|niceday }}</td>
+              <td class="nowrap">{{ r|timespan }}</td>
+              <td class="nowrap"><a href="{% url 'room_schedule' r.room %}?date={{ r.date }}">{{ r.room }}</a></td>
+              <td>{{ r.requester }}{% if r.organization %}<div class="muted" style="font-size: 12.5px">{{ r.organization }}</div>{% endif %}</td>
+              <td>{% if r.title %}{{ r.title }}<div class="muted" style="font-size: 12.5px">{{ r.purpose }}</div>{% else %}{{ r.purpose }}{% endif %}</td>
+              <td class="num">{{ r.participants }}</td>
+              <td>{% if r.is_active %}<span class="badge badge--confirmed badge--dot">Confirmed</span>{% else %}<span class="badge badge--cancelled badge--dot">Cancelled</span>{% endif %}</td>
+            </tr>
+          {% empty %}
+            <tr><td colspan="8"><div class="empty" style="margin: 10px 0">
+              {% if filtered or is_admin %}<strong>No reservations match.</strong>Try fewer filters.
+              {% else %}<strong>You haven't booked anything yet.</strong><a href="{% url 'book' %}">Book a room</a> and it will be listed here.{% endif %}
+            </div></td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+{% endblock %}
