@@ -92,13 +92,8 @@
           </div>
         </form>
         {% if steps %}
-          <ol class="route">
-            {% for b in steps %}
-              <li><span class="route__dot">{{ forloop.counter }}</span><div><strong>{{ b.name }}</strong>{% if forloop.first %}<small>Start</small>{% elif forloop.last %}<small>Destination</small>{% else %}<small>Pass by</small>{% endif %}</div></li>
-            {% endfor %}
-          </ol>
           {% if walking_url %}
-            <p class="muted" style="font-size: 13px; margin: -2px 0 12px">About {{ metres }} m, roughly {{ minutes }} minute{{ minutes|pluralize }} on foot. Distances are straight lines between buildings.</p>
+            <p class="muted" style="font-size: 13.5px; margin: 16px 0 12px">From {{ steps.0.name }} to {{ goal_name }}: about {{ metres }} m, roughly {{ minutes }} minute{{ minutes|pluralize }} on foot. Distances are straight lines between buildings.</p>
             <a class="btn btn--secondary" style="width: 100%; justify-content: center" href="{{ walking_url }}" target="_blank" rel="noopener">{% icon 'route' 16 %} Walking directions in Google Maps {% icon 'external' 14 %}</a>
           {% else %}
             <p class="muted" style="font-size: 13px">You're already there.</p>
