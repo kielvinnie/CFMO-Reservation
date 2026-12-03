@@ -77,7 +77,7 @@
         <div class="metric"><b>{{ table.load }}</b><small>load factor</small></div>
         <div class="metric"><b>{{ table.longest }}</b><small>longest chain</small></div>
       </div>
-      <div class="buckets" aria-label="Chain length per bucket">
+      <div class="buckets {% if table.buckets > 128 %}buckets--dense{% endif %}" aria-label="Chain length per bucket">
         {% for b in buckets %}<i class="{% if not b.length %}is-empty{% endif %}" style="height: {{ b.height }}%" title="bucket {{ b.index }}: {{ b.length }}"></i>{% endfor %}
       </div>
       <div class="axis"><span>bucket 0</span><span>chain length per bucket</span><span>{{ table.buckets|add:"-1" }}</span></div>
