@@ -75,7 +75,8 @@ This replaces the reservations with fresh sample bookings around today's date an
    and EagleSpace offers **2:30–3:30 PM** (the example from our proposal) plus free rooms nearby.
 3. Sign out and sign in as **admin1**. Open the 1:30 PM booking and cancel it: the slot is free again,
    so andrew's 2:00–3:00 PM request now goes through.
-4. Open **Map**: click CTC to see its rooms, then pick From CTC, To Gonzaga to see the route.
+4. Open **Map**: pick PLDT-CTC Building to drop a pin on it and see its rooms, then find the way from
+   CTC to Gonzaga.
 5. Open **Help**, then (as admin1) **Under the Hood** and **Accounts**.
 
 To freeze the date for a repeatable demo, set `EAGLESPACE_TODAY = '2026-12-01'` in
@@ -171,7 +172,7 @@ Python's `list` is only used as a raw fixed-size block inside these classes. `di
 | 5 | Booking result (confirmation or conflict) | after submitting the form | both |
 | 6 | Search and sort: all reservations / My reservations | `/reservations/` | both |
 | 7 | Reservation details, cancel | `/reservations/ES-0001/` | admins; students for their own |
-| 8 | Campus Map: rooms by building, route between buildings | `/map/` | both |
+| 8 | Campus Map: Google map with a pin per building, its rooms, walking directions | `/map/` | both |
 | 9 | Help: CFMO contacts, office hours, common questions | `/help/` | both |
 | 10 | Accounts | `/accounts/` | admins |
 | 11 | Under the Hood | `/under-the-hood/` | admins |
@@ -195,9 +196,10 @@ Turn rules off for testing in `cfmo_portal/settings.py`:
 
 - `rooms.json`: the 127 rooms in the CFMO "Venue & Equipment – LS Facilities" list that have a capacity
   (the LS Promenade has none, so it is left out).
-- `buildings.json`: each building's full name and position on the Campus Map drawing, and which
-  buildings are next to each other. **Positions and links are approximate**: check them against the
-  campus map and edit the file.
+- `buildings.json`: each building's full name and location (latitude, longitude) for the Google map,
+  and which buildings are next to each other. Most locations come from the building's Google Maps place;
+  Gonzaga, CTC, Bellarmine Field, SEC Field and the Foyers are close estimates. **The links between
+  buildings are approximate**: check them against the campus map and edit the file.
 - `holidays.json`: fixed-date Philippine holidays; add special non-working days and university holidays.
 - `reservations.json`: written after every change. Each booking keeps the username of the account that
   made it (`owner`). It is saved to a temporary file first and then swapped
@@ -216,9 +218,9 @@ Turn rules off for testing in `cfmo_portal/settings.py`:
   quicksort is fast on average but not stable, which doesn't matter for that ordering.
 - **One manager, one lock.** The development server handles requests on several threads, so every
   request locks the manager while it reads or changes it.
-- **The Campus Map is our own drawing.** The OrSem campus map can't be shown inside another site (it
-  blocks framing), so EagleSpace draws the buildings that have bookable rooms and links to the OrSem map
-  for full walking directions. Routes count buildings passed, not metres walked.
+- **The Campus Map uses Google Maps.** Picking a building drops a pin on its location in an embedded
+  Google map (no API key needed); "Find the way" lists the buildings you pass (BFS on the campus graph)
+  and opens Google's walking directions. The OrSem campus map is linked too, since it can't be embedded.
 - **Help page details** come from CFMO memos and the Ateneo directory; update
   `reservations/templates/reservations/help.html` if they change.
 - **Accounts use Django's database; reservations don't.** Passwords need proper hashing and sessions,

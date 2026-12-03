@@ -327,7 +327,7 @@ class MapAndHelpTests(EagleSpaceTestCase):
             sign_in()
             page = self.client.get(reverse("campus_map"))
             self.assertContains(page, "Campus map")
-            self.assertContains(page, ">CTC</text>")
+            self.assertContains(page, "https://maps.google.com/maps?ll=")   # whole campus
             self.assertContains(page, "https://www.admuorsem.com/map")
 
     def test_picking_a_building_lists_its_rooms(self):
@@ -335,15 +335,16 @@ class MapAndHelpTests(EagleSpaceTestCase):
         page = self.client.get(reverse("campus_map"), {"building": "CTC"})
         self.assertContains(page, "PLDT-CTC Building")
         self.assertContains(page, reverse("room_schedule", kwargs={"code": "CTC 102"}))
+        self.assertContains(page, "maps.google.com/maps?q=14.638263,121.07672&amp;z=18")   # a pin on CTC
         page = self.client.get(reverse("campus_map"), {"building": "Nowhere"})
-        self.assertContains(page, "Pick a building on the map")
+        self.assertContains(page, "Pick a building.")
 
     def test_route_between_two_buildings(self):
         self.as_student()
         page = self.client.get(reverse("campus_map"), {"from": "CTC", "to": "Faber Hall"})
         self.assertEqual(page.context["steps"][0].code, "CTC")
         self.assertEqual(page.context["steps"][-1].code, "Faber Hall")
-        self.assertContains(page, "walk--route")
+        self.assertContains(page, "travelmode=walking")
         page = self.client.get(reverse("campus_map"), {"from": "CTC", "to": "Nowhere"})
         self.assertTrue(page.context["no_route"])
 

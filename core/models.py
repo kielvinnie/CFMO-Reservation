@@ -211,19 +211,28 @@ class Reservation:
 
 
 class Building:
-    """A building on the Campus Map: its code (as used by rooms), full name and map position."""
+    """A building on the Campus Map: its code (as used by rooms), full name and location."""
 
-    __slots__ = ("code", "name", "x", "y")
+    __slots__ = ("code", "name", "lat", "lng")
 
-    def __init__(self, code, name="", x=0, y=0):
+    def __init__(self, code, name="", lat=None, lng=None):
         self.code = code
         self.name = name or code
-        self.x = int(x)
-        self.y = int(y)
+        self.lat = float(lat) if lat is not None else None
+        self.lng = float(lng) if lng is not None else None
+
+    @property
+    def has_location(self):
+        return self.lat is not None and self.lng is not None
+
+    @property
+    def location(self):
+        """ "14.6394929,121.0769249", the form Google Maps links expect."""
+        return f"{self.lat},{self.lng}" if self.has_location else ""
 
     @classmethod
     def from_dict(cls, data):
-        return cls(data["code"], data.get("name", ""), data.get("x", 0), data.get("y", 0))
+        return cls(data["code"], data.get("name", ""), data.get("lat"), data.get("lng"))
 
     def __repr__(self):
         return f"Building({self.code!r}, {self.name!r})"

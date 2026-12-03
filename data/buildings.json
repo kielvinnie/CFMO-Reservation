@@ -1,119 +1,119 @@
 {
-  "note": "Campus graph. 'edges' join buildings that are next to each other; they are used to suggest the nearest free room and to find routes on the Campus Map page. 'buildings' gives each building's full name and its position on the Campus Map drawing (x 0-1000, y 0-620, north at the top). Positions and links are approximate: check them against the campus map and edit as needed. Building codes must match the 'building' field in rooms.json.",
+  "note": "Campus graph. 'buildings' gives each building's full name and its location (latitude, longitude) for the Google map on the Campus Map page; most come from the building's Google Maps place, while Gonzaga, CTC, Bellarmine Field, SEC Field and Foyers are close estimates. 'edges' join buildings that are next to each other; they are used to suggest the nearest free room and to find routes. Building codes must match the 'building' field in rooms.json.",
   "buildings": [
     {
       "code": "Faber Hall",
       "name": "Rizal Mini Theater / Faber Hall",
-      "x": 500,
-      "y": 70
+      "lat": 14.6402345,
+      "lng": 121.0779572
     },
     {
       "code": "Leong Hall",
       "name": "Leong Hall",
-      "x": 300,
-      "y": 105
+      "lat": 14.6406174,
+      "lng": 121.0762809
     },
     {
       "code": "Bellarmine Field",
       "name": "Bellarmine Field",
-      "x": 905,
-      "y": 60
+      "lat": 14.6411695,
+      "lng": 121.0795272
     },
     {
       "code": "Bellarmine",
       "name": "Bellarmine Hall",
-      "x": 840,
-      "y": 160
+      "lat": 14.6416252,
+      "lng": 121.0798631
     },
     {
       "code": "Kostka",
       "name": "Kostka Hall",
-      "x": 680,
-      "y": 165
+      "lat": 14.6397067,
+      "lng": 121.078072
     },
     {
       "code": "Soc Sci",
       "name": "Social Sciences Building",
-      "x": 140,
-      "y": 190
+      "lat": 14.6407631,
+      "lng": 121.0769065
     },
     {
       "code": "SOM",
       "name": "JGSOM Building",
-      "x": 360,
-      "y": 205
+      "lat": 14.6384471,
+      "lng": 121.0763812
     },
     {
       "code": "Berchmans",
       "name": "Berchmans Hall",
-      "x": 560,
-      "y": 260
+      "lat": 14.6395063,
+      "lng": 121.0784578
     },
     {
       "code": "Gonzaga",
       "name": "Gonzaga Hall",
-      "x": 780,
-      "y": 290
+      "lat": 14.6390281,
+      "lng": 121.0781663
     },
     {
       "code": "Foyers",
       "name": "SS / SEC Foyers",
-      "x": 200,
-      "y": 305
+      "lat": 14.6405,
+      "lng": 121.0771
     },
     {
       "code": "CTC",
       "name": "PLDT-CTC Building",
-      "x": 420,
-      "y": 315
+      "lat": 14.638263,
+      "lng": 121.07672
     },
     {
       "code": "MVP",
       "name": "MVP Center for Student Leadership",
-      "x": 895,
-      "y": 360
+      "lat": 14.63969,
+      "lng": 121.077357
     },
     {
       "code": "Faura",
       "name": "Faura Hall",
-      "x": 440,
-      "y": 430
+      "lat": 14.6394929,
+      "lng": 121.0769249
     },
     {
       "code": "Schmitt",
       "name": "Schmitt Hall",
-      "x": 610,
-      "y": 430
+      "lat": 14.639166,
+      "lng": 121.0773675
     },
     {
       "code": "Old Comm",
       "name": "Old Communications Building",
-      "x": 860,
-      "y": 470
+      "lat": 14.6364203,
+      "lng": 121.0783046
     },
     {
       "code": "Sec A",
       "name": "SEC A Building (Escaler Hall)",
-      "x": 300,
-      "y": 450
+      "lat": 14.6382012,
+      "lng": 121.0774208
     },
     {
       "code": "Sec C",
       "name": "SEC C Building",
-      "x": 470,
-      "y": 545
+      "lat": 14.63792,
+      "lng": 121.0768227
     },
     {
       "code": "Sec B",
       "name": "SEC B Building",
-      "x": 260,
-      "y": 560
+      "lat": 14.6379213,
+      "lng": 121.0772495
     },
     {
       "code": "Sec Field",
       "name": "SEC Field",
-      "x": 110,
-      "y": 520
+      "lat": 14.6376,
+      "lng": 121.0776
     }
   ],
   "edges": [

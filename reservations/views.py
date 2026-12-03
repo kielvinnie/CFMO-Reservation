@@ -13,6 +13,7 @@ everything; students book rooms and manage their own reservations.
 
 import datetime
 import math
+from urllib.parse import urlencode as query_string
 
 from django.conf import settings
 from django.contrib import messages
@@ -28,11 +29,11 @@ from django.views.decorators.http import require_POST
 
 from core.counter import OpCounter
 from core.dynamic_array import DynamicArray
-from core.hash_table import HashTable
 from core.manager import SORT_ORDERS, ReservationError
 from core.min_heap import MinHeap
 from core.models import CANCELLED, CONFIRMED
 from core.searching import linear_search
+from core.sorting import merge_sort
 from core.timeutil import CLOSING, OPENING, SLOT, clock, hhmm, nice_date, parse_date, to_minutes
 from core.validation import earliest_bookable_date
 
@@ -420,11 +421,26 @@ def cancel(request, ref):
 # 7b. Campus map (everyone)
 # ---------------------------------------------------------------------------
 ORSEM_MAP_URL = "https://www.admuorsem.com/map"
+CAMPUS_CENTER = "14.6393,121.0776"            # middle of the Loyola Heights campus
 
 
-def _google_maps_url(building):
-    return "https://www.google.com/maps/search/?api=1&" + urlencode(
-        {"query": f"{building.name}, Ateneo de Manila University, Quezon City"})
+def _map_embed_url(building=None):
+    """Google Maps embed: a pin on ``building``, or the whole campus."""
+    if building is not None and building.has_location:
+        # The comma must stay a plain comma, or Google treats it as a search and drops no pin.
+        return "https://maps.google.com/maps?" + query_string(
+            {"q": building.location, "z": 18, "output": "embed"}, safe=",")
+    return "https://maps.google.com/maps?" + query_string({"ll": CAMPUS_CENTER, "z": 17, "output": "embed"}, safe=",")
+
+
+def _walking_url(origin, destination):
+    """Google Maps walking directions between two buildings (opens in a new tab)."""
+    return "https://www.google.com/maps/dir/?" + urlencode(
+        {"api": 1, "origin": origin.location, "destination": destination.location, "travelmode": "walking"})
+
+
+def _google_place_url(building):
+    return "https://www.google.com/maps/search/?" + urlencode({"api": 1, "query": building.location})
 
 
 @login_required
@@ -433,52 +449,41 @@ def campus_map(request):
     start = request.GET.get("from", "")
     goal = request.GET.get("to", "")
     with services.manager() as m:
-        codes = m.buildings()                                   # A-Z (merge sort)
+        codes = merge_sort(m.buildings(), key=lambda code: m.building(code).name.casefold())  # A-Z by full name
         if selected and not m.campus.has_vertex(selected):
             selected = ""
         route = m.route(start, goal) if start and goal else DynamicArray()   # BFS + Stack
-        route_info = m.metrics.route if start and goal else None
+        steps = [m.building(code) for code in route]
 
-        on_route = HashTable(16)                                # building -> position on the route
-        for i in range(len(route)):
-            on_route.put(route[i], i)
-        seen = HashTable(64)                                    # walkways already drawn
-        nodes, edges = [], []
+        buildings = []
         for code in codes:
             place = m.building(code)
-            width = 30 + 10 * len(code)
-            nodes.append({"code": code, "name": place.name, "x": place.x, "y": place.y,
-                          "width": width, "left": place.x - width // 2, "top": place.y - 20, "rooms": len(m.rooms_by_building.get(code, ())),
-                          "selected": code == selected, "on_route": on_route.contains(code),
-                          "end": code in (start, goal) and on_route.contains(code)})
-            for other in m.campus.neighbours(code):
-                pair = (code, other) if code < other else (other, code)
-                key = pair[0] + "|" + pair[1]
-                if seen.contains(key):
-                    continue
-                seen.put(key, True)
-                a, b = m.building(pair[0]), m.building(pair[1])
-                hot = (on_route.contains(pair[0]) and on_route.contains(pair[1])
-                       and abs(on_route.get(pair[0]) - on_route.get(pair[1])) == 1)
-                edges.append({"x1": a.x, "y1": a.y, "x2": b.x, "y2": b.y, "on_route": hot})
+            buildings.append({"code": code, "name": place.name, "selected": code == selected,
+                              "rooms": len(m.rooms_by_building.get(code, ())),
+                              "url": "?" + urlencode({"building": code, **({"from": start, "to": goal} if start and goal else {})})})
 
         detail = None
         if selected:
             place = m.building(selected)
             detail = {"code": selected, "name": place.name, "rooms": m.filter_rooms(selected),
                       "neighbours": [m.building(n) for n in m.campus.neighbours(selected)],
-                      "google_url": _google_maps_url(place)}
-        steps = [m.building(code) for code in route]
+                      "google_url": _google_place_url(place)}
         choices = [(code, m.building(code).name) for code in codes]
 
-    keep = {"from": start, "to": goal}
-    for node in nodes:
-        node["url"] = "?" + urlencode({"building": node["code"], **{k: v for k, v in keep.items() if v}})
+        # The map shows the selected building, else the route's destination, else the whole campus.
+        if selected:
+            focus = m.building(selected)
+        elif steps:
+            focus = steps[-1]
+        else:
+            focus = None
+        walking_url = _walking_url(steps[0], steps[-1]) if len(steps) > 1 else ""
+
     return render(request, "reservations/campus_map.html", {
-        "nodes": nodes, "edges": edges, "detail": detail, "selected": selected,
-        "start": start, "goal": goal, "steps": steps, "route_info": route_info,
+        "buildings": buildings, "detail": detail, "selected": selected,
+        "start": start, "goal": goal, "steps": steps, "walking_url": walking_url,
         "no_route": bool(start and goal and not len(route)), "choices": choices,
-        "orsem_url": ORSEM_MAP_URL,
+        "embed_url": _map_embed_url(focus), "focus": focus, "orsem_url": ORSEM_MAP_URL,
     })
 
 
