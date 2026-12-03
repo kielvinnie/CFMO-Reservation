@@ -1,4 +1,4 @@
-"""Tests for the ReservationManager: conflicts, rules, cancel, undo and storage."""
+"""Tests for the ReservationManager: conflicts, rules, cancel and storage."""
 
 import datetime
 import json
@@ -147,7 +147,7 @@ class ValidationTests(unittest.TestCase):
         self.assertEqual(self.m.book(request(room="SOM 111", participants=70), TODAY).status, "confirmed")
 
 
-class CancelAndUndoTests(unittest.TestCase):
+class CancelTests(unittest.TestCase):
     def setUp(self):
         self.m = small_campus()
         self.first = book(self.m, start="13:30", end="14:30")
@@ -158,23 +158,6 @@ class CancelAndUndoTests(unittest.TestCase):
         self.assertEqual(record.status, CANCELLED)
         self.assertEqual(len(self.m.records), 1)          # kept in the array, so refs never shift
         self.assertEqual(book(self.m, start="13:30", end="14:30").status, CONFIRMED)
-
-    def test_undo_booking(self):
-        second = book(self.m, start="15:00", end="16:00")
-        self.assertIn(second.ref, self.m.undo())
-        self.assertEqual(len(self.m.records), 1)
-        self.assertEqual(self.m.check_conflict("CTC 102", DAY, 900, 960).conflict, None)
-
-    def test_undo_cancel_restores_the_booking(self):
-        self.m.cancel(self.first.ref)
-        self.assertEqual(self.m.undo(), f"Undid the cancellation of {self.first.ref}; it is confirmed again.")
-        self.assertEqual(self.first.status, CONFIRMED)
-        self.assertIs(self.m.check_conflict("CTC 102", DAY, 810, 870).conflict, self.first)
-
-    def test_empty_undo(self):
-        self.m.undo()                                     # undoes the first booking
-        self.assertEqual(len(self.m.records), 0)
-        self.assertIsNone(self.m.undo())
 
     def test_cannot_cancel_twice(self):
         from core.manager import ReservationError
@@ -253,13 +236,6 @@ class AccountOwnershipTests(unittest.TestCase):
         self.assertEqual(tally.get("bea"), [1, 0])
         self.assertIsNone(tally.get(""))                                # walk-ins have no account
 
-    def test_undo_label_names_the_account(self):
-        self.assertEqual(self.m.next_undo_label(), f"booking {self.walk_in.ref}")
-        book(self.m, room="CTC 103", start="13:00", end="14:00", owner="andrew")
-        self.assertTrue(self.m.next_undo_label().endswith("by andrew"))
-        self.m.cancel(self.mine.ref, by="admin1")
-        self.assertEqual(self.m.next_undo_label(), f"cancellation of {self.mine.ref} by admin1")
-
 
 class StorageTests(unittest.TestCase):
     def setUp(self):
@@ -289,6 +265,17 @@ class StorageTests(unittest.TestCase):
         # Owners survive the round trip.
         self.assertEqual(loaded.get("ES-0001").owner, "ana")
         self.assertEqual(loaded.get("ES-0002").owner, "")
+
+    def test_campus_map_buildings_and_route(self):
+        m, _ = storage.build_manager(self.folder)
+        self.assertEqual(m.building("CTC").name, "PLDT-CTC Building")
+        self.assertEqual(m.building("Unknown").name, "Unknown")          # falls back to the code
+        for code in m.buildings():                                        # every building has a place
+            self.assertIsNotNone(m.places.get(code), code)
+        route = m.route("CTC", "Faber Hall")
+        self.assertEqual(route[0], "CTC")
+        self.assertEqual(route[len(route) - 1], "Faber Hall")
+        self.assertEqual(m.metrics.route[2], len(route))
 
     def test_older_files_still_load(self):
         # Version 1 files had no owners and could hold waitlists; both are handled.

@@ -28,6 +28,7 @@ from django.views.decorators.http import require_POST
 
 from core.counter import OpCounter
 from core.dynamic_array import DynamicArray
+from core.hash_table import HashTable
 from core.manager import SORT_ORDERS, ReservationError
 from core.min_heap import MinHeap
 from core.models import CANCELLED, CONFIRMED
@@ -372,7 +373,7 @@ def search(request):
 
 
 # ---------------------------------------------------------------------------
-# 7. Reservation details, cancel, undo
+# 7. Reservation details and cancel
 # ---------------------------------------------------------------------------
 @login_required
 def reservation_detail(request, ref):
@@ -406,7 +407,7 @@ def cancel(request, ref):
         if not can_see(request.user, record):
             return _not_yours(request, record)
         try:
-            record = m.cancel(ref, by=request.user.username)
+            record = m.cancel(ref)
         except ReservationError as error:
             messages.error(request, str(error))
             return redirect("reservation_detail", ref=record.ref)
@@ -415,21 +416,80 @@ def cancel(request, ref):
     return redirect("reservation_detail", ref=record.ref)
 
 
-@admin_required
-@require_POST
-def undo(request):
+# ---------------------------------------------------------------------------
+# 7b. Campus map (everyone)
+# ---------------------------------------------------------------------------
+ORSEM_MAP_URL = "https://www.admuorsem.com/map"
+
+
+def _google_maps_url(building):
+    return "https://www.google.com/maps/search/?api=1&" + urlencode(
+        {"query": f"{building.name}, Ateneo de Manila University, Quezon City"})
+
+
+@login_required
+def campus_map(request):
+    selected = request.GET.get("building", "")
+    start = request.GET.get("from", "")
+    goal = request.GET.get("to", "")
     with services.manager() as m:
-        message = m.undo()                     # pop the undo stack
-        if message:
-            services.save()
-    if message:
-        messages.info(request, message)
-    else:
-        messages.warning(request, "Nothing to undo.")
-    target = request.POST.get("next", "")
-    if not url_has_allowed_host_and_scheme(target, allowed_hosts={request.get_host()}):
-        target = reverse("dashboard")
-    return redirect(target)
+        codes = m.buildings()                                   # A-Z (merge sort)
+        if selected and not m.campus.has_vertex(selected):
+            selected = ""
+        route = m.route(start, goal) if start and goal else DynamicArray()   # BFS + Stack
+        route_info = m.metrics.route if start and goal else None
+
+        on_route = HashTable(16)                                # building -> position on the route
+        for i in range(len(route)):
+            on_route.put(route[i], i)
+        seen = HashTable(64)                                    # walkways already drawn
+        nodes, edges = [], []
+        for code in codes:
+            place = m.building(code)
+            width = 30 + 10 * len(code)
+            nodes.append({"code": code, "name": place.name, "x": place.x, "y": place.y,
+                          "width": width, "left": place.x - width // 2, "top": place.y - 20, "rooms": len(m.rooms_by_building.get(code, ())),
+                          "selected": code == selected, "on_route": on_route.contains(code),
+                          "end": code in (start, goal) and on_route.contains(code)})
+            for other in m.campus.neighbours(code):
+                pair = (code, other) if code < other else (other, code)
+                key = pair[0] + "|" + pair[1]
+                if seen.contains(key):
+                    continue
+                seen.put(key, True)
+                a, b = m.building(pair[0]), m.building(pair[1])
+                hot = (on_route.contains(pair[0]) and on_route.contains(pair[1])
+                       and abs(on_route.get(pair[0]) - on_route.get(pair[1])) == 1)
+                edges.append({"x1": a.x, "y1": a.y, "x2": b.x, "y2": b.y, "on_route": hot})
+
+        detail = None
+        if selected:
+            place = m.building(selected)
+            detail = {"code": selected, "name": place.name, "rooms": m.filter_rooms(selected),
+                      "neighbours": [m.building(n) for n in m.campus.neighbours(selected)],
+                      "google_url": _google_maps_url(place)}
+        steps = [m.building(code) for code in route]
+        choices = [(code, m.building(code).name) for code in codes]
+
+    keep = {"from": start, "to": goal}
+    for node in nodes:
+        node["url"] = "?" + urlencode({"building": node["code"], **{k: v for k, v in keep.items() if v}})
+    return render(request, "reservations/campus_map.html", {
+        "nodes": nodes, "edges": edges, "detail": detail, "selected": selected,
+        "start": start, "goal": goal, "steps": steps, "route_info": route_info,
+        "no_route": bool(start and goal and not len(route)), "choices": choices,
+        "orsem_url": ORSEM_MAP_URL,
+    })
+
+
+# ---------------------------------------------------------------------------
+# 7c. Help (everyone)
+# ---------------------------------------------------------------------------
+@login_required
+def help_page(request):
+    with services.manager() as m:
+        earliest = earliest_bookable_date(services.today(), m.holidays)
+    return render(request, "reservations/help.html", {"earliest": earliest})
 
 
 # ---------------------------------------------------------------------------
@@ -518,8 +578,6 @@ def under_the_hood(request):
             "table": table,
             "buckets": buckets,
             "sample_keys": sample_keys,
-            "undo_items": [action.label for action in m.undo_stack][:8],
-            "undo_size": len(m.undo_stack),
             "heap_cells": heap_cells,
             "heap_size": len(heap),
             "tree": {"size": len(m.rooms), "height": m.rooms.height(),

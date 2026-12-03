@@ -212,6 +212,23 @@ class GraphTests(unittest.TestCase):
     def test_bfs_from_unknown_vertex_is_empty(self):
         self.assertEqual(len(Graph().bfs("Nowhere")), 0)
 
+    def test_shortest_path_goes_through_the_fewest_buildings(self):
+        graph = Graph()
+        for u, v in (("CTC", "SOM"), ("SOM", "Faber"), ("CTC", "Berchmans"), ("Berchmans", "Kostka"),
+                     ("Kostka", "Gonzaga"), ("Faber", "Leong"), ("Leong", "Gonzaga")):
+            graph.add_edge(u, v)
+        # Two ways from CTC to Gonzaga: via Berchmans and Kostka (3 walks) or via SOM, Faber, Leong (4).
+        self.assertEqual(list(graph.shortest_path("CTC", "Gonzaga")), ["CTC", "Berchmans", "Kostka", "Gonzaga"])
+        self.assertEqual(list(graph.shortest_path("Gonzaga", "CTC")), ["Gonzaga", "Kostka", "Berchmans", "CTC"])
+        self.assertEqual(list(graph.shortest_path("SOM", "SOM")), ["SOM"])
+
+    def test_shortest_path_when_there_is_no_route(self):
+        graph = Graph()
+        graph.add_edge("A", "B")
+        graph.add_vertex("Island")
+        self.assertEqual(len(graph.shortest_path("A", "Island")), 0)
+        self.assertEqual(len(graph.shortest_path("A", "Nowhere")), 0)
+
 
 if __name__ == "__main__":
     unittest.main()

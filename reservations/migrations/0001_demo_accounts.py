@@ -1,7 +1,7 @@
 """
 Creates the two demo accounts when you run `python manage.py migrate`:
 
-    admin1 / 1   CFMO admin: sees and cancels every reservation, undo,
+    admin1 / 1   CFMO admin: sees and cancels every reservation,
                  Under the Hood, and the Accounts page
     andrew / 1   student: books rooms and manages his own reservations
 

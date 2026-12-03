@@ -5,7 +5,7 @@ EagleSpace has two kinds of accounts:
 
   * Admins (Django's ``is_staff`` flag), such as admin1: the CFMO office.
     They see every reservation with names, cancel any booking, book on
-    behalf of someone else, use Undo, open Under the Hood, and create or
+    behalf of someone else, open Under the Hood, and create or
     delete accounts.
   * Students, such as andrew: they browse rooms, book, and
     open or cancel only their own reservations. Other people's bookings

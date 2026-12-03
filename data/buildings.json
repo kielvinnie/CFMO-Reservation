@@ -1,26 +1,205 @@
 {
-  "note": "Campus graph used to suggest the nearest free room. Each edge joins two buildings that are next to each other. These links are approximate: check them against the Loyola Heights campus map and edit this list if needed. Building names must match the 'building' field in rooms.json.",
+  "note": "Campus graph. 'edges' join buildings that are next to each other; they are used to suggest the nearest free room and to find routes on the Campus Map page. 'buildings' gives each building's full name and its position on the Campus Map drawing (x 0-1000, y 0-620, north at the top). Positions and links are approximate: check them against the campus map and edit as needed. Building codes must match the 'building' field in rooms.json.",
+  "buildings": [
+    {
+      "code": "Faber Hall",
+      "name": "Rizal Mini Theater / Faber Hall",
+      "x": 500,
+      "y": 70
+    },
+    {
+      "code": "Leong Hall",
+      "name": "Leong Hall",
+      "x": 300,
+      "y": 105
+    },
+    {
+      "code": "Bellarmine Field",
+      "name": "Bellarmine Field",
+      "x": 905,
+      "y": 60
+    },
+    {
+      "code": "Bellarmine",
+      "name": "Bellarmine Hall",
+      "x": 840,
+      "y": 160
+    },
+    {
+      "code": "Kostka",
+      "name": "Kostka Hall",
+      "x": 680,
+      "y": 165
+    },
+    {
+      "code": "Soc Sci",
+      "name": "Social Sciences Building",
+      "x": 140,
+      "y": 190
+    },
+    {
+      "code": "SOM",
+      "name": "JGSOM Building",
+      "x": 360,
+      "y": 205
+    },
+    {
+      "code": "Berchmans",
+      "name": "Berchmans Hall",
+      "x": 560,
+      "y": 260
+    },
+    {
+      "code": "Gonzaga",
+      "name": "Gonzaga Hall",
+      "x": 780,
+      "y": 290
+    },
+    {
+      "code": "Foyers",
+      "name": "SS / SEC Foyers",
+      "x": 200,
+      "y": 305
+    },
+    {
+      "code": "CTC",
+      "name": "PLDT-CTC Building",
+      "x": 420,
+      "y": 315
+    },
+    {
+      "code": "MVP",
+      "name": "MVP Center for Student Leadership",
+      "x": 895,
+      "y": 360
+    },
+    {
+      "code": "Faura",
+      "name": "Faura Hall",
+      "x": 440,
+      "y": 430
+    },
+    {
+      "code": "Schmitt",
+      "name": "Schmitt Hall",
+      "x": 610,
+      "y": 430
+    },
+    {
+      "code": "Old Comm",
+      "name": "Old Communications Building",
+      "x": 860,
+      "y": 470
+    },
+    {
+      "code": "Sec A",
+      "name": "SEC A Building (Escaler Hall)",
+      "x": 300,
+      "y": 450
+    },
+    {
+      "code": "Sec C",
+      "name": "SEC C Building",
+      "x": 470,
+      "y": 545
+    },
+    {
+      "code": "Sec B",
+      "name": "SEC B Building",
+      "x": 260,
+      "y": 560
+    },
+    {
+      "code": "Sec Field",
+      "name": "SEC Field",
+      "x": 110,
+      "y": 520
+    }
+  ],
   "edges": [
-    ["Sec A", "Sec B"],
-    ["Sec A", "Sec C"],
-    ["Sec B", "Sec C"],
-    ["Sec B", "Sec Field"],
-    ["Sec A", "Faura"],
-    ["Sec C", "Schmitt"],
-    ["Faura", "Schmitt"],
-    ["Sec A", "Foyers"],
-    ["Foyers", "Soc Sci"],
-    ["Soc Sci", "Leong Hall"],
-    ["Leong Hall", "Faber Hall"],
-    ["Faura", "Berchmans"],
-    ["Berchmans", "Kostka"],
-    ["Kostka", "Gonzaga"],
-    ["Gonzaga", "Bellarmine"],
-    ["Bellarmine", "Bellarmine Field"],
-    ["Gonzaga", "MVP"],
-    ["MVP", "Old Comm"],
-    ["Berchmans", "CTC"],
-    ["CTC", "SOM"],
-    ["SOM", "Faber Hall"]
+    [
+      "Sec A",
+      "Sec B"
+    ],
+    [
+      "Sec A",
+      "Sec C"
+    ],
+    [
+      "Sec B",
+      "Sec C"
+    ],
+    [
+      "Sec B",
+      "Sec Field"
+    ],
+    [
+      "Sec A",
+      "Faura"
+    ],
+    [
+      "Sec C",
+      "Schmitt"
+    ],
+    [
+      "Faura",
+      "Schmitt"
+    ],
+    [
+      "Sec A",
+      "Foyers"
+    ],
+    [
+      "Foyers",
+      "Soc Sci"
+    ],
+    [
+      "Soc Sci",
+      "Leong Hall"
+    ],
+    [
+      "Leong Hall",
+      "Faber Hall"
+    ],
+    [
+      "Faura",
+      "Berchmans"
+    ],
+    [
+      "Berchmans",
+      "Kostka"
+    ],
+    [
+      "Kostka",
+      "Gonzaga"
+    ],
+    [
+      "Gonzaga",
+      "Bellarmine"
+    ],
+    [
+      "Bellarmine",
+      "Bellarmine Field"
+    ],
+    [
+      "Gonzaga",
+      "MVP"
+    ],
+    [
+      "MVP",
+      "Old Comm"
+    ],
+    [
+      "Berchmans",
+      "CTC"
+    ],
+    [
+      "CTC",
+      "SOM"
+    ],
+    [
+      "SOM",
+      "Faber Hall"
+    ]
   ]
 }

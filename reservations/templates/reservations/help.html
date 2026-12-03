@@ -1,0 +1,99 @@
+{% extends "reservations/base.html" %}
+{% load eaglespace %}
+{% block title %}Help{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <div>
+    <div class="eyebrow">Help</div>
+    <h1>Questions about a reservation?</h1>
+    <p>Room reservations at the Loyola Schools are handled by the Central Facilities Management Office (CFMO).</p>
+  </div>
+</div>
+
+<div class="help-grid">
+  <section class="card card__body contact">
+    <span class="contact__icon">{% icon 'mail' 20 %}</span>
+    <h2>Email reservations</h2>
+    <a class="contact__value" href="mailto:lsreservations.fmo@ateneo.edu">lsreservations.fmo@ateneo.edu</a>
+    <p>For Loyola Schools rooms and venues: availability, changes, special set-ups and event logistics.</p>
+  </section>
+  <section class="card card__body contact">
+    <span class="contact__icon">{% icon 'phone' 20 %}</span>
+    <h2>Call</h2>
+    <span class="contact__value">(02) 8426-6001 local 4268</span>
+    <p>Ateneo trunk line, then the CFMO reservations local.</p>
+  </section>
+  <section class="card card__body contact">
+    <span class="contact__icon">{% icon 'pin' 20 %}</span>
+    <h2>Visit the office</h2>
+    <span class="contact__value">Room 2, CFMO Headquarters</span>
+    <p>Reservations, Events Logistics and Job Request Section, Fr. Masterson Drive (the former JHS Prefab building). <a href="{% url 'campus_map' %}">Campus map</a></p>
+  </section>
+</div>
+
+<div class="grid grid--main">
+  <section class="card">
+    <div class="card__head"><h2>{% icon 'help' 18 %} Common questions</h2></div>
+    <div class="card__body faq">
+      <details open>
+        <summary>How early do I need to book?</summary>
+        <p>At least 3 clear working days before the day you need the room, and no more than one month ahead. Sundays and holidays don't count as working days. If you book today, the earliest day you can pick is {{ earliest|date:"l, F j" }}.</p>
+      </details>
+      <details>
+        <summary>What times can I book?</summary>
+        <p>From 7:30 AM to 9:00 PM, in 30-minute steps, starting and ending on the same day. Bookings can be back to back: you can start at 2:00 PM right after someone else's booking ends at 2:00 PM.</p>
+      </details>
+      <details>
+        <summary>The room I want is already taken. What now?</summary>
+        <p>EagleSpace shows you the next free time of the same length in that room, and free rooms of the right size in the nearest buildings. Pick one to book it, or change your request.</p>
+      </details>
+      <details>
+        <summary>How do I cancel a booking?</summary>
+        <p>Open My reservations, click the booking, then Cancel reservation. The time slot becomes free for others right away. If you need to change a booking, cancel it and book again.</p>
+      </details>
+      <details>
+        <summary>Can I book a room for a class on Tuesday or Friday at 5:00 PM?</summary>
+        <p>No. Tuesdays and Fridays from 5:00 to 6:30 PM are kept free for co-curricular activities, so rooms can't be booked for classes then.</p>
+      </details>
+      <details>
+        <summary>Why can't I book Escaler Hall, Faura AVR or the Ching Tan Room?</summary>
+        <p>These halls aren't used for regular classes, and your group needs to fill at least two-thirds of the seats. For other set-ups, email the CFMO.</p>
+      </details>
+      <details>
+        <summary>Why does my booking show my name and not my organization's officer?</summary>
+        <p>Every booking is made under the account that booked it. If someone else in your organization should be the contact person, they can book from their own account, or the CFMO can book it for them.</p>
+      </details>
+      <details>
+        <summary>Something in the room is broken (aircon, projector, lights).</summary>
+        <p>Send a job request to the CFMO through <a href="https://go.ateneo.edu/CFMO-JO" target="_blank" rel="noopener">go.ateneo.edu/CFMO-JO</a> so the right team can fix it.</p>
+      </details>
+    </div>
+  </section>
+
+  <div class="stack">
+    <section class="card">
+      <div class="card__head"><h2>{% icon 'building' 18 %} Office hours</h2></div>
+      <div class="card__body">
+        <ul class="hours">
+          <li><span>Monday to Friday</span><strong>8:00 AM – 5:00 PM</strong></li>
+          <li><span>Saturday</span><strong>8:00 AM – 12:00 NN</strong></li>
+          <li><span>Sundays and holidays</span><strong>Closed</strong></li>
+        </ul>
+        <p class="source-note">CFMO main office: ground floor, Blue Eagle Gym. General email: <a href="mailto:comcen.fmo@ateneo.edu">comcen.fmo@ateneo.edu</a></p>
+      </div>
+    </section>
+    <section class="card">
+      <div class="card__head"><h2>{% icon 'external' 18 %} Useful links</h2></div>
+      <div class="card__body">
+        <ul class="links">
+          <li><a href="https://sites.google.com/ateneo.edu/lsreservations/home" target="_blank" rel="noopener">CFMO Loyola Schools reservations site {% icon 'external' 13 %}</a></li>
+          <li><a href="https://go.ateneo.edu/CFMO-JO" target="_blank" rel="noopener">CFMO job request form {% icon 'external' 13 %}</a></li>
+          <li><a href="https://www.admuorsem.com/map" target="_blank" rel="noopener">Campus map with walking directions {% icon 'external' 13 %}</a></li>
+        </ul>
+        <p class="source-note">Contact details are from CFMO memos and the Ateneo directory. If something has changed, the CFMO reservations site has the latest.</p>
+      </div>
+    </section>
+  </div>
+</div>
+{% endblock %}

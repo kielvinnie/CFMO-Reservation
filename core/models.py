@@ -208,3 +208,22 @@ class Reservation:
 
     def __repr__(self):
         return f"Reservation({self.ref}, {self.room!r}, {self.date}, {self.time_range}, {self.status})"
+
+
+class Building:
+    """A building on the Campus Map: its code (as used by rooms), full name and map position."""
+
+    __slots__ = ("code", "name", "x", "y")
+
+    def __init__(self, code, name="", x=0, y=0):
+        self.code = code
+        self.name = name or code
+        self.x = int(x)
+        self.y = int(y)
+
+    @classmethod
+    def from_dict(cls, data):
+        return cls(data["code"], data.get("name", ""), data.get("x", 0), data.get("y", 0))
+
+    def __repr__(self):
+        return f"Building({self.code!r}, {self.name!r})"

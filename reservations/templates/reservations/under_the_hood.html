@@ -92,20 +92,6 @@
 <div class="section-title"><h2>Supporting structures</h2><span class="badge">From the slides</span></div>
 <div class="grid grid--2">
   <section class="card">
-    <div class="card__head"><h2>{% icon 'undo' 18 %} Undo stack</h2><span class="badge">{{ undo_size }} action{{ undo_size|pluralize }}</span></div>
-    <div class="card__body">
-      {% if undo_items %}
-        <ul class="stack-list">
-          {% for label in undo_items %}<li><span>{{ label|capfirst }}</span>{% if forloop.first %}<span class="badge badge--blue">top · undone next</span>{% endif %}</li>{% endfor %}
-        </ul>
-      {% else %}
-        <div class="empty" style="padding: 18px"><strong>Empty.</strong>Book or cancel something and it appears here.</div>
-      {% endif %}
-      <p class="muted" style="font-size: 13px; margin-top: 12px">Last in, first out: Undo always reverses the newest action. Push and pop are O(1). The history starts fresh each time the server starts.</p>
-    </div>
-  </section>
-
-  <section class="card">
     <div class="card__head"><h2>{% icon 'clock' 18 %} Min-heap of upcoming bookings</h2><span class="badge">{{ heap_size }} items</span></div>
     <div class="card__body">
       <div class="heap-array">
@@ -179,7 +165,7 @@
         <tr><td>Binary search</td><td>Next free slot; conflict check comparison</td><td><span class="bigO">O(log k)</span></td><td><span class="bigO">O(1)</span></td></tr>
         <tr><td>Insertion sort pass</td><td>Keep each room's day in order</td><td><span class="bigO">O(k)</span></td><td><span class="bigO">O(1)</span></td></tr>
         <tr><td>Quicksort</td><td>Sort by participants</td><td><span class="bigO">O(n log n)</span> avg, <span class="bigO">O(n²)</span> worst</td><td><span class="bigO">O(log n)</span></td></tr>
-        <tr><td>Queue · Stack</td><td>BFS frontier · Undo</td><td><span class="bigO">O(1)</span> per operation</td><td><span class="bigO">O(n)</span></td></tr>
+        <tr><td>Queue · Stack</td><td>BFS frontier · reversing a map route</td><td><span class="bigO">O(1)</span> per operation</td><td><span class="bigO">O(n)</span></td></tr>
         <tr><td>Min-heap</td><td>Next five bookings</td><td><span class="bigO">O(n)</span> build, <span class="bigO">O(log n)</span> pop</td><td><span class="bigO">O(n)</span></td></tr>
         <tr><td>Binary search tree</td><td>Room directory</td><td><span class="bigO">O(log r)</span> search (balanced)</td><td><span class="bigO">O(r)</span></td></tr>
         <tr><td>Graph + BFS</td><td>Nearest free room</td><td><span class="bigO">O(V + E)</span></td><td><span class="bigO">O(V + E)</span></td></tr>

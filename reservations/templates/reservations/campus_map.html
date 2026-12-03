@@ -1,0 +1,112 @@
+{% extends "reservations/base.html" %}
+{% load eaglespace %}
+{% block title %}Campus map{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <div>
+    <div class="eyebrow">Loyola Heights</div>
+    <h1>Campus map</h1>
+    <p>Click a building to see its rooms, or pick two buildings to find the way between them.</p>
+  </div>
+  <a class="btn btn--secondary btn--lg" href="{{ orsem_url }}" target="_blank" rel="noopener">{% icon 'map' 18 %} Full campus map &amp; walking directions {% icon 'external' 15 %}</a>
+</div>
+
+<div class="grid grid--main">
+  <section class="card">
+    <div class="card__head">
+      <h2>{% icon 'map' 18 %} Buildings with bookable rooms</h2>
+      <div class="legend"><span><i class="l-node"></i>Building</span><span><i class="l-walk"></i>Next to each other</span>{% if steps %}<span><i class="l-route"></i>Your route</span>{% endif %}</div>
+    </div>
+    <div class="card__body campus-map-wrap">
+      <svg class="campus-map" viewBox="0 0 1000 620" role="img" aria-label="Campus map of buildings with bookable rooms">
+        <text class="campus-map__north" x="970" y="600">N ↑</text>
+        {% for e in edges %}
+          <line class="walk {% if e.on_route %}walk--route{% endif %}" x1="{{ e.x1 }}" y1="{{ e.y1 }}" x2="{{ e.x2 }}" y2="{{ e.y2 }}"/>
+        {% endfor %}
+        {% for n in nodes %}
+          <a href="{{ n.url }}" class="bldg {% if n.selected %}is-selected{% endif %} {% if n.on_route %}is-route{% endif %} {% if n.end %}is-end{% endif %}">
+            <title>{{ n.name }} · {{ n.rooms }} room{{ n.rooms|pluralize }}</title>
+            <rect x="{{ n.left }}" y="{{ n.top }}" width="{{ n.width }}" height="40" rx="20"/>
+            <text x="{{ n.x }}" y="{{ n.y|add:6 }}">{{ n.code }}</text>
+          </a>
+        {% endfor %}
+      </svg>
+    </div>
+    <div class="card__foot">Positions are approximate. For every building on campus and step-by-step walking directions, open the full campus map.</div>
+  </section>
+
+  <div class="stack">
+    <section class="card">
+      <div class="card__head"><h2>{% icon 'route' 18 %} Find the way</h2></div>
+      <div class="card__body">
+        <form method="get" class="stack" style="gap: 12px">
+          {% if selected %}<input type="hidden" name="building" value="{{ selected }}">{% endif %}
+          <div class="form-grid">
+            <div class="field">
+              <label for="from">From</label>
+              <select class="input" id="from" name="from" required>
+                <option value="">Pick a building</option>
+                {% for code, name in choices %}<option value="{{ code }}" {% if code == start %}selected{% endif %}>{{ name }}</option>{% endfor %}
+              </select>
+            </div>
+            <div class="field">
+              <label for="to">To</label>
+              <select class="input" id="to" name="to" required>
+                <option value="">Pick a building</option>
+                {% for code, name in choices %}<option value="{{ code }}" {% if code == goal %}selected{% endif %}>{{ name }}</option>{% endfor %}
+              </select>
+            </div>
+          </div>
+          <div class="row">
+            <button class="btn" type="submit">Show route</button>
+            {% if start or goal %}<a class="btn btn--ghost" href="{% url 'campus_map' %}{% if selected %}?building={{ selected|urlencode }}{% endif %}">Clear</a>{% endif %}
+          </div>
+        </form>
+        {% if steps %}
+          <ol class="route">
+            {% for b in steps %}
+              <li><span class="route__dot">{{ forloop.counter }}</span><div><strong>{{ b.name }}</strong><small>{{ b.code }}</small></div></li>
+            {% endfor %}
+          </ol>
+          <p class="muted" style="font-size: 13px">
+            {% with walks=steps|length|add:"-1" %}{% if walks == 0 %}You're already there.{% else %}{{ walks }} building{{ walks|pluralize }} away, passing through the fewest buildings.{% endif %}{% endwith %}
+          </p>
+        {% elif no_route %}
+          <div class="empty" style="margin-top: 14px; padding: 16px"><strong>No route found.</strong>Those buildings aren't linked on this map. Try the full campus map.</div>
+        {% endif %}
+      </div>
+    </section>
+
+    <section class="card">
+      {% if detail %}
+        <div class="card__head">
+          <h2>{% icon 'building' 18 %} {{ detail.name }}</h2>
+          <span class="badge badge--blue">{{ detail.rooms|length }} room{{ detail.rooms|length|pluralize }}</span>
+        </div>
+        <div class="card__body">
+          <ul class="room-chips">
+            {% for room in detail.rooms %}
+              <li><a href="{% url 'room_schedule' room.code %}"><strong>{{ room.code }}</strong><small>{{ room.capacity }} seats</small></a></li>
+            {% endfor %}
+          </ul>
+          {% if detail.neighbours %}
+            <p class="muted" style="font-size: 13px; margin: 16px 0 8px">Next to</p>
+            <div class="row" style="gap: 6px">
+              {% for b in detail.neighbours %}<a class="chip" href="?building={{ b.code|urlencode }}">{{ b.name }}</a>{% endfor %}
+            </div>
+          {% endif %}
+          <div class="row" style="margin-top: 18px">
+            <a class="btn btn--secondary btn--sm" href="{% url 'rooms' %}?building={{ detail.code|urlencode }}">{% icon 'door' 15 %} All rooms here</a>
+            <a class="btn btn--ghost btn--sm" href="{{ detail.google_url }}" target="_blank" rel="noopener">{% icon 'pin' 15 %} Google Maps {% icon 'external' 13 %}</a>
+          </div>
+        </div>
+      {% else %}
+        <div class="card__body">
+          <div class="empty"><strong>Pick a building on the map.</strong>Its rooms and the buildings next to it show up here.</div>
+        </div>
+      {% endif %}
+    </section>
+  </div>
+</div>
+{% endblock %}

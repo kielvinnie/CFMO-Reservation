@@ -47,7 +47,7 @@ class Queue:
         return iter(self._items)
 
     def snapshot(self):
-        """Copy the current order into a DynamicArray (used by undo). O(n)."""
+        """Copy the current order into a DynamicArray. O(n)."""
         return DynamicArray.from_iterable(self._items)
 
     @classmethod

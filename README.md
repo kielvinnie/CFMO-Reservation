@@ -8,7 +8,8 @@ the next free time in the same room or free rooms in the nearest buildings.
 
 There are two kinds of accounts. **Students** book rooms and manage their own reservations; other
 people's bookings show up only as "Reserved". **Admins** (the CFMO office) see every reservation, book
-for anyone, cancel any booking, undo the last change, manage accounts, and open Under the Hood.
+for anyone, cancel any booking, manage accounts, and open Under the Hood. Everyone gets a Campus Map
+(rooms by building, and the route between two buildings) and a Help page with the CFMO's contact details.
 
 Django is only the front door. All searching, sorting and indexing happens in the `core/` package,
 which is plain Python with hand-written data structures and no Django imports. Django's built-in auth
@@ -50,8 +51,8 @@ python manage.py runserver
 
 | Username | Role | Can do |
 |---|---|---|
-| `admin1` | Admin (CFMO) | Everything below, plus: see every reservation with names, book for anyone, cancel any booking, **Undo**, **Accounts** (create or delete accounts), **Under the Hood** |
-| `andrew` | Student | Browse rooms and schedules, book (as himself), **My reservations**, cancel his own bookings |
+| `admin1` | Admin (CFMO) | Everything below, plus: see every reservation with names, book for anyone, cancel any booking, **Accounts** (create or delete accounts, in the account menu at the top right), **Under the Hood** |
+| `andrew` | Student | Browse rooms and schedules, book (as himself), **My reservations**, cancel his own bookings, **Map**, **Help** |
 
 - Students see other people's bookings as **Reserved** (time only, no names), and get a "someone else's
   reservation" page if they open one by its link. The rules are all in `reservations/permissions.py`.
@@ -74,8 +75,8 @@ This replaces the reservations with fresh sample bookings around today's date an
    and EagleSpace offers **2:30–3:30 PM** (the example from our proposal) plus free rooms nearby.
 3. Sign out and sign in as **admin1**. Open the 1:30 PM booking and cancel it: the slot is free again,
    so andrew's 2:00–3:00 PM request now goes through.
-4. Press **Undo** (top bar) to bring the cancelled booking back, then open
-   **Under the Hood** and **Accounts**.
+4. Open **Map**: click CTC to see its rooms, then pick From CTC, To Gonzaga to see the route.
+5. Open **Help**, then (as admin1) **Under the Hood** and **Accounts**.
 
 To freeze the date for a repeatable demo, set `EAGLESPACE_TODAY = '2026-12-01'` in
 `cfmo_portal/settings.py`. `python manage.py reset_demo_data --empty` clears everything.
@@ -86,7 +87,7 @@ To freeze the date for a repeatable demo, set `EAGLESPACE_TODAY = '2026-12-01'` 
 python manage.py test
 ```
 
-Runs all 102 tests: 71 for the core (`tests/`) and 31 for the screens, sign-in and permissions
+Runs all 104 tests: 70 for the core (`tests/`) and 34 for the screens, sign-in and permissions
 (`reservations/tests.py`).
 The **Testing** panel in VS Code (beaker icon) runs the core tests on their own.
 
@@ -113,7 +114,7 @@ CFMO Reservation/
 │   ├── hash_table.py       HashTable: "ROOM|DATE" → that day's bookings      (proposal)
 │   ├── linked_list.py      LinkedList: hash table chains, queue nodes
 │   ├── fifo_queue.py       Queue: BFS frontier, level-by-level tree walk
-│   ├── stack.py            Stack: undo history
+│   ├── stack.py            Stack: reverses a BFS route (Campus Map)
 │   ├── min_heap.py         MinHeap: the next five upcoming bookings
 │   ├── bst.py              BinarySearchTree: room directory
 │   ├── graph.py            Graph + BFS: nearest building with a free room
@@ -145,10 +146,10 @@ CFMO Reservation/
 | Merge sort **(proposal)** | `core/sorting.py` | Date/time and room listings (stable) | O(n log n) |
 | Linked list | `core/linked_list.py` | Hash chains and queue nodes | O(1) at the ends |
 | Queue | `core/fifo_queue.py` | BFS frontier (nearest building first) | O(1) |
-| Stack | `core/stack.py` | Undo | O(1) |
+| Stack | `core/stack.py` | Reverse the BFS parent chain into a route (Campus Map) | O(1) |
 | Min-heap | `core/min_heap.py` | Next five bookings on the dashboard (everyone's, or one student's) | O(n) build, O(log n) pop |
 | Binary search tree | `core/bst.py` | Room directory, built balanced | O(log r) search |
-| Graph + BFS | `core/graph.py` | Suggest free rooms, nearest building first | O(V + E) |
+| Graph + BFS | `core/graph.py` | Suggest free rooms, nearest building first; fewest-buildings route on the Campus Map | O(V + E) |
 | Binary search | `core/searching.py` | Next free slot; compared against linear conflict check | O(log k) |
 | Insertion sort pass | `core/sorting.py` | Keep each room's day in time order | O(k) |
 | Quicksort | `core/sorting.py` | Sort by number of participants | O(n log n) average |
@@ -170,9 +171,11 @@ Python's `list` is only used as a raw fixed-size block inside these classes. `di
 | 5 | Booking result (confirmation or conflict) | after submitting the form | both |
 | 6 | Search and sort: all reservations / My reservations | `/reservations/` | both |
 | 7 | Reservation details, cancel | `/reservations/ES-0001/` | admins; students for their own |
-| 8 | Accounts | `/accounts/` | admins |
-| 9 | Under the Hood | `/under-the-hood/` | admins |
-| 10 | Not-found, not-allowed and "run migrate" pages | as needed | — |
+| 8 | Campus Map: rooms by building, route between buildings | `/map/` | both |
+| 9 | Help: CFMO contacts, office hours, common questions | `/help/` | both |
+| 10 | Accounts | `/accounts/` | admins |
+| 11 | Under the Hood | `/under-the-hood/` | admins |
+| 12 | Not-found, not-allowed and "run migrate" pages | as needed | — |
 
 ## Booking rules (from the CFMO guidelines)
 
@@ -192,8 +195,9 @@ Turn rules off for testing in `cfmo_portal/settings.py`:
 
 - `rooms.json`: the 127 rooms in the CFMO "Venue & Equipment – LS Facilities" list that have a capacity
   (the LS Promenade has none, so it is left out).
-- `buildings.json`: which buildings are next to each other. **These links are approximate** — check them
-  against the campus map and edit the list.
+- `buildings.json`: each building's full name and position on the Campus Map drawing, and which
+  buildings are next to each other. **Positions and links are approximate**: check them against the
+  campus map and edit the file.
 - `holidays.json`: fixed-date Philippine holidays; add special non-working days and university holidays.
 - `reservations.json`: written after every change. Each booking keeps the username of the account that
   made it (`owner`). It is saved to a temporary file first and then swapped
@@ -203,8 +207,7 @@ Turn rules off for testing in `cfmo_portal/settings.py`:
 ## Design notes
 
 - **Reference numbers are array positions.** ES-0007 is index 6, so finding a reservation is O(1).
-  Records are never deleted (cancelled ones are marked), so positions stay valid. Undo removes the newest
-  record, so the next booking reuses its number.
+  Records are never deleted (cancelled ones are marked), so positions stay valid.
 - **Each room's day stays sorted by start time.** New bookings are placed with one insertion-sort pass,
   which is what lets binary search work on it.
 - **The room tree is built balanced** from the sorted room list. Inserting the rooms in alphabetical order
@@ -213,8 +216,11 @@ Turn rules off for testing in `cfmo_portal/settings.py`:
   quicksort is fast on average but not stable, which doesn't matter for that ordering.
 - **One manager, one lock.** The development server handles requests on several threads, so every
   request locks the manager while it reads or changes it.
-- **Undo history lives in memory** and starts fresh whenever the server restarts. It is one stack for the
-  whole site, so only admins can use it (a student's Undo could otherwise reverse someone else's booking).
+- **The Campus Map is our own drawing.** The OrSem campus map can't be shown inside another site (it
+  blocks framing), so EagleSpace draws the buildings that have bookable rooms and links to the OrSem map
+  for full walking directions. Routes count buildings passed, not metres walked.
+- **Help page details** come from CFMO memos and the Ateneo directory; update
+  `reservations/templates/reservations/help.html` if they change.
 - **Accounts use Django's database; reservations don't.** Passwords need proper hashing and sessions,
   which Django's auth app does well. Every booking stores its owner's username, and
   `reservations/permissions.py` decides who sees what. A deleted account's bookings stay on the calendar.

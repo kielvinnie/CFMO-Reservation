@@ -1,9 +1,9 @@
 """
-LIFO stack for undo history.
+LIFO stack (last in, first out).
 
-Every booking and cancellation pushes an "action" onto the
-stack. Undo pops the most recent one and reverses it, so actions are always
-undone newest first.
+Used by Graph.shortest_path on the Campus Map page: the route between two
+buildings is found goal-first, so each step is pushed onto a stack and popped
+off again to read the route from start to goal.
 """
 
 from .dynamic_array import DynamicArray

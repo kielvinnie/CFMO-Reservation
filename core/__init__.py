@@ -10,7 +10,7 @@ Data structures (all written by hand):
     hash_table.HashTable         - (room, date) -> that day's bookings        (proposal)
     linked_list.LinkedList       - hash table chains, queue nodes
     fifo_queue.Queue             - BFS frontier; level-by-level tree walk
-    stack.Stack                  - undo history
+    stack.Stack                  - reverses a BFS route (campus map)
     min_heap.MinHeap             - next upcoming bookings
     bst.BinarySearchTree         - room directory keyed by room code
     graph.Graph                  - campus buildings for "nearest free room"
@@ -23,6 +23,7 @@ Algorithms:
     sorting.quick_sort           - sort results by number of participants
     sorting.bubble_sort / selection_sort / insertion_sort - benchmark baselines
     graph.Graph.bfs              - visit buildings nearest-first
+    graph.Graph.shortest_path    - fewest-buildings route between two buildings
 
 Python's built-in list is used only as a raw fixed-size block inside these
 classes. ``dict``, ``set``, ``sorted()``, ``list.sort()``, ``heapq``, ``bisect``

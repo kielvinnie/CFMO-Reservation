@@ -144,6 +144,8 @@ class AdminScreenTests(EagleSpaceTestCase):
             reverse("reservation_detail", kwargs={"ref": self.clash.ref}),
             reverse("accounts"),
             reverse("under_the_hood"),
+            reverse("campus_map") + "?building=SOM&from=Sec+A&to=Gonzaga",
+            reverse("help"),
         ]
         for url in urls:
             with self.subTest(url=url):
@@ -194,11 +196,6 @@ class AdminScreenTests(EagleSpaceTestCase):
         response = self.client.post(url, follow=True)
         self.assertContains(response, "already cancelled")
 
-    def test_undo_with_nothing_to_undo(self):
-        response = self.client.post(reverse("undo"), {"next": "https://example.com/"}, follow=True)
-        self.assertContains(response, "Nothing to undo.")
-        self.assertEqual(response.redirect_chain[-1][0], reverse("dashboard"))   # unsafe redirect ignored
-
     def test_search_and_sort(self):
         response = self.client.get(reverse("search"), {"room": "CTC 102", "date": DEMO_DAY, "sort": "datetime"})
         self.assertContains(response, self.clash.ref)
@@ -238,7 +235,6 @@ class StudentScreenTests(EagleSpaceTestCase):
         for url in (reverse("accounts"), reverse("under_the_hood")):
             with self.subTest(url=url):
                 self.assertContains(self.client.get(url), "Admins only", status_code=403)
-        self.assertEqual(self.client.post(reverse("undo")).status_code, 403)
         self.assertEqual(self.client.post(reverse("delete_account", kwargs={"username": "admin1"})).status_code, 403)
         self.assertTrue(get_user_model().objects.filter(username="admin1").exists())
 
@@ -246,7 +242,9 @@ class StudentScreenTests(EagleSpaceTestCase):
         page = self.client.get(reverse("dashboard"))
         self.assertContains(page, "My reservations")
         self.assertNotContains(page, reverse("under_the_hood"))
-        self.assertNotContains(page, reverse("undo"))
+        self.assertNotContains(page, reverse("accounts"))
+        self.assertContains(page, reverse("campus_map"))
+        self.assertContains(page, reverse("help"))
 
     def test_other_peoples_reservations_are_private(self):
         detail = reverse("reservation_detail", kwargs={"ref": self.clash.ref})
@@ -297,7 +295,7 @@ class StudentScreenTests(EagleSpaceTestCase):
 # The clash story across both roles
 # ---------------------------------------------------------------------------
 class ClashStoryTests(EagleSpaceTestCase):
-    def test_clash_then_admin_cancels_then_student_books_then_undo(self):
+    def test_clash_then_admin_cancels_then_student_books(self):
         # andrew asks for 2:00-3:00 PM, which clashes with the 1:30-2:30 booking.
         self.as_student()
         self.assertEqual(self.client.post(reverse("book"), self.booking()).status_code, 409)
@@ -307,7 +305,7 @@ class ClashStoryTests(EagleSpaceTestCase):
         response = self.client.post(reverse("cancel", kwargs={"ref": self.clash.ref}), follow=True)
         self.assertContains(response, f"Cancelled {self.clash.ref}")
         with services.manager() as m:
-            self.assertEqual(m.next_undo_label(), f"cancellation of {self.clash.ref} by admin1")
+            self.assertFalse(m.get(self.clash.ref).is_active)
             records_before = len(m.records)
 
         # Now andrew's 2:00-3:00 request goes through.
@@ -318,14 +316,43 @@ class ClashStoryTests(EagleSpaceTestCase):
             self.assertEqual(len(m.records), records_before + 1)
         self.assertContains(self.client.get(reverse("dashboard")), "2:00–3:00 PM")
 
-        # The admin undoes andrew's booking, then the cancellation.
-        self.as_admin()
-        self.client.post(reverse("undo"), {"next": reverse("dashboard")})
-        response = self.client.post(reverse("undo"), {"next": reverse("dashboard")}, follow=True)
-        self.assertContains(response, "it is confirmed again")
-        with services.manager() as m:
-            self.assertTrue(m.get(self.clash.ref).is_active)
-            self.assertEqual(len(m.records), records_before)
+
+
+# ---------------------------------------------------------------------------
+# Campus map and help (both roles)
+# ---------------------------------------------------------------------------
+class MapAndHelpTests(EagleSpaceTestCase):
+    def test_map_loads_for_both_roles(self):
+        for sign_in in (self.as_admin, self.as_student):
+            sign_in()
+            page = self.client.get(reverse("campus_map"))
+            self.assertContains(page, "Campus map")
+            self.assertContains(page, ">CTC</text>")
+            self.assertContains(page, "https://www.admuorsem.com/map")
+
+    def test_picking_a_building_lists_its_rooms(self):
+        self.as_student()
+        page = self.client.get(reverse("campus_map"), {"building": "CTC"})
+        self.assertContains(page, "PLDT-CTC Building")
+        self.assertContains(page, reverse("room_schedule", kwargs={"code": "CTC 102"}))
+        page = self.client.get(reverse("campus_map"), {"building": "Nowhere"})
+        self.assertContains(page, "Pick a building on the map")
+
+    def test_route_between_two_buildings(self):
+        self.as_student()
+        page = self.client.get(reverse("campus_map"), {"from": "CTC", "to": "Faber Hall"})
+        self.assertEqual(page.context["steps"][0].code, "CTC")
+        self.assertEqual(page.context["steps"][-1].code, "Faber Hall")
+        self.assertContains(page, "walk--route")
+        page = self.client.get(reverse("campus_map"), {"from": "CTC", "to": "Nowhere"})
+        self.assertTrue(page.context["no_route"])
+
+    def test_help_page_has_cfmo_contacts(self):
+        self.as_student()
+        page = self.client.get(reverse("help"))
+        self.assertContains(page, "lsreservations.fmo@ateneo.edu")
+        self.assertContains(page, "local 4268")
+        self.assertContains(page, "Monday, November 23")              # earliest bookable day
 
 
 # ---------------------------------------------------------------------------

@@ -16,7 +16,8 @@ import tempfile
 
 from .dynamic_array import DynamicArray
 from .manager import ReservationManager
-from .models import Reservation, Room
+from .hash_table import HashTable
+from .models import Building, Reservation, Room
 
 ROOMS_FILE = "rooms.json"
 BUILDINGS_FILE = "buildings.json"
@@ -63,6 +64,16 @@ def load_edges(data_dir):
     return DynamicArray.from_iterable((pair[0], pair[1]) for pair in data.get("edges", []))
 
 
+def load_buildings(data_dir):
+    """Building code -> Building (full name and Campus Map position), in a hash table."""
+    data = read_json(os.path.join(data_dir, BUILDINGS_FILE), default={}) or {}
+    places = HashTable(32)
+    for item in data.get("buildings", []):
+        building = Building.from_dict(item)
+        places.put(building.code, building)
+    return places
+
+
 def load_holidays(data_dir):
     data = read_json(os.path.join(data_dir, HOLIDAYS_FILE), default={}) or {}
     return DynamicArray.from_iterable(item["date"] for item in data.get("holidays", []))
@@ -76,6 +87,7 @@ def build_manager(data_dir, **options):
     """
     warnings = DynamicArray()
     manager = ReservationManager(load_rooms(data_dir), load_edges(data_dir), load_holidays(data_dir), **options)
+    manager.places = load_buildings(data_dir)
 
     path = os.path.join(data_dir, RESERVATIONS_FILE)
     try:

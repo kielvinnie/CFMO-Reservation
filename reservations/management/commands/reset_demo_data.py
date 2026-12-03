@@ -47,4 +47,4 @@ class Command(BaseCommand):
         self.stdout.write("  2. Book the offered 2:30-3:30 PM slot instead.")
         if clash:
             self.stdout.write(f"  3. Sign out, sign in as admin1 and cancel {clash.ref}. Its slot is free again.")
-        self.stdout.write("  4. As admin1, press Undo, then open Under the Hood and Accounts.")
+        self.stdout.write("  4. As admin1, open Under the Hood and Accounts.")

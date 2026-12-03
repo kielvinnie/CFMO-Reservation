@@ -19,22 +19,13 @@
           <a href="{% url 'dashboard' %}" class="{% if current_page == 'dashboard' %}is-active{% endif %}">{% icon 'calendar' 17 %}<span>Dashboard</span></a>
           <a href="{% url 'rooms' %}" class="{% if current_page == 'rooms' or current_page == 'room_schedule' %}is-active{% endif %}">{% icon 'door' 17 %}<span>Rooms</span></a>
           <a href="{% url 'search' %}" class="{% if current_page == 'search' or current_page == 'reservation_detail' %}is-active{% endif %}">{% icon 'search' 17 %}<span>{% if is_admin %}Reservations{% else %}My reservations{% endif %}</span></a>
+          <a href="{% url 'campus_map' %}" class="{% if current_page == 'campus_map' %}is-active{% endif %}">{% icon 'map' 17 %}<span>Map</span></a>
+          <a href="{% url 'help' %}" class="{% if current_page == 'help' %}is-active{% endif %}">{% icon 'help' 17 %}<span>Help</span></a>
           {% if is_admin %}
-            <a href="{% url 'accounts' %}" class="{% if current_page == 'accounts' %}is-active{% endif %}">{% icon 'users' 17 %}<span>Accounts</span></a>
             <a href="{% url 'under_the_hood' %}" class="{% if current_page == 'under_the_hood' %}is-active{% endif %}">{% icon 'layers' 17 %}<span>Under the Hood</span></a>
           {% endif %}
         </nav>
         <div class="topbar__actions">
-          {% if is_admin %}
-            <form method="post" action="{% url 'undo' %}">
-              {% csrf_token %}
-              <input type="hidden" name="next" value="{{ request.get_full_path }}">
-              <button type="submit" class="btn btn--outline-light btn--sm" {% if not undo_label %}disabled{% endif %}
-                      title="{% if undo_label %}Undo the {{ undo_label }}{% else %}Nothing to undo yet{% endif %}">
-                {% icon 'undo' 16 %} Undo
-              </button>
-            </form>
-          {% endif %}
           <a class="btn btn--white btn--sm" href="{% url 'book' %}">{% icon 'plus' 16 %} Book a room</a>
           <details class="user-menu">
             <summary title="Signed in as {{ user.username }}" aria-label="Account menu">

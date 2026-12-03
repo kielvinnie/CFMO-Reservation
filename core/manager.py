@@ -9,8 +9,7 @@ How a booking request is processed (see ``book``):
     4. Linear search over those k bookings for an overlap.            O(k)
        (Binary search runs on the same sorted day to compare.)        O(log k)
     5a. No overlap: append the record to the dynamic array,           O(1) amortised
-        insertion-sort it into the room's day,                         O(k)
-        and push a "book" action on the undo stack.                    O(1)
+        and insertion-sort it into the room's day.                     O(k)
     5b. Overlap: report the clashing booking, the next free slot in
         the same room (binary search) and up to three free rooms in
         the nearest buildings (BFS over the campus graph).
@@ -24,10 +23,9 @@ from .dynamic_array import DynamicArray
 from .graph import Graph
 from .hash_table import HashTable
 from .min_heap import MinHeap
-from .models import CANCELLED, CONFIRMED, Reservation
+from .models import CANCELLED, CONFIRMED, Building, Reservation
 from .searching import linear_search, linear_search_first, lower_bound
 from .sorting import insert_sorted, merge_sort, quick_sort
-from .stack import Stack
 from .timeutil import CLOSING, OPENING, overlaps, span
 from .validation import validate_request
 
@@ -103,21 +101,7 @@ class Metrics:
         self.conflict = None        # ConflictCheck
         self.room_lookup = None     # (code, comparisons, found?)
         self.upcoming = None        # (heap size, comparisons)
-
-
-# ---------------------------------------------------------------------------
-# Undo actions (pushed on the undo stack)
-# ---------------------------------------------------------------------------
-class _BookAction:
-    def __init__(self, position, label):
-        self.position = position
-        self.label = label
-
-
-class _CancelAction:
-    def __init__(self, position, label):
-        self.position = position    # the cancelled record
-        self.label = label
+        self.route = None           # (from, to, buildings on the route, neighbour checks)
 
 
 # ---------------------------------------------------------------------------
@@ -136,7 +120,6 @@ class ReservationManager:
         self.day_index = HashTable(64)           # "ROOM|DATE" -> DynamicArray of positions, by start
 
         # Supporting structures
-        self.undo_stack = Stack()
         self.holidays = HashTable(16)
         for day in holidays:
             self.holidays.put(str(day), True)
@@ -167,6 +150,7 @@ class ReservationManager:
         for u, v in building_edges:
             self.campus.add_edge(u, v)
 
+        self.places = HashTable(32)              # building code -> Building (name, map position)
         self.metrics = Metrics()
 
     # ================================================================ helpers
@@ -230,7 +214,7 @@ class ReservationManager:
         insert_sorted(positions, position, key=lambda p: self.records[p].start)
 
     def _index_remove(self, position):
-        """Take a record out of its room's day (cancel / undo). O(k)."""
+        """Take a record out of its room's day (cancel). O(k)."""
         record = self.records[position]
         positions = self._day_positions(record.room, record.date)
         if positions is None:
@@ -451,6 +435,18 @@ class ReservationManager:
             counts[0 if r.is_active else 1] += 1
         return tally
 
+    # ============================================================ campus map
+    def building(self, code):
+        """The Building for ``code`` (falls back to the bare code). O(1) average."""
+        return self.places.get(code) or Building(code)
+
+    def route(self, start, goal):
+        """Fewest-buildings route between two buildings (BFS + Stack). O(V + E)."""
+        counter = OpCounter()
+        path = self.campus.shortest_path(start, goal, counter)
+        self.metrics.route = (start, goal, len(path), counter.count)
+        return path
+
     # =============================================================== commands
     def _validate(self, request, today):
         room = self.find_room(request.room) if request.room else None
@@ -486,20 +482,13 @@ class ReservationManager:
                                                        request.participants, request.purpose),
             )
         record = self._append(request, now or self.now_text())
-        self.undo_stack.push(_BookAction(len(self.records) - 1, f"booking {record.ref}{self._by(record.owner)}"))
         return BookingResult("confirmed", request, reservation=record, check=check)
 
-    @staticmethod
-    def _by(owner):
-        """Return " by andrew" for undo labels, so an admin can see whose action it was."""
-        return f" by {owner}" if owner else ""
-
-    def cancel(self, ref, now=None, by=""):
+    def cancel(self, ref):
         """Cancel a booking so its slot is free again. Returns the record.
 
         The record stays in the array (marked cancelled), so reference numbers
-        never shift. ``by`` is the username of whoever cancelled (shown on the
-        undo button).
+        never shift.
         """
         record = self.get(ref)
         if record is None:
@@ -509,35 +498,7 @@ class ReservationManager:
         position = record.number - 1
         record.status = CANCELLED
         self._index_remove(position)
-        self.undo_stack.push(_CancelAction(position, f"cancellation of {record.ref}{self._by(by)}"))
         return record
-
-    # ================================================================== undo
-    def can_undo(self):
-        return not self.undo_stack.is_empty()
-
-    def next_undo_label(self):
-        return self.undo_stack.peek().label if self.can_undo() else ""
-
-    def undo(self):
-        """Reverse the most recent action. Returns a message, or None if nothing to undo."""
-        if not self.can_undo():
-            return None
-        action = self.undo_stack.pop()
-
-        if isinstance(action, _BookAction):
-            # LIFO guarantees this record is still the last one in the array.
-            self._index_remove(action.position)
-            self.records.pop()
-            return f"Undid the {action.label}."
-
-        if isinstance(action, _CancelAction):
-            record = self.records[action.position]
-            record.status = CONFIRMED
-            self._index_insert(action.position)
-            return f"Undid the {action.label}; it is confirmed again."
-
-        raise ReservationError("Unknown action on the undo stack.")
 
     # ======================================================== loading/saving
     def import_reservation(self, record):
