@@ -2,38 +2,47 @@
 ReservationManager: the one object that ties every structure and algorithm
 together. The Django views call only this class.
 
+EagleSpace uses the four from the proposal, plus a campus graph:
+    DynamicArray  every reservation record; each room's bookings for a day
+    HashTable     "ROOM|DATE" -> that day's bookings; room code -> Room
+    Linear search searching records; the conflict check; room filters
+    Merge sort    every ordered list (by time, by room, by size, upcoming)
+    Graph + BFS   free rooms in the nearest buildings when a room is taken
+
 How a booking request is processed (see ``book``):
-    1. Look up the room in the BST directory.                         O(log r)
+    1. Hash table lookup of the room by its code.                     O(1) avg
     2. Check every booking rule (validation.py).
     3. Hash table lookup on "ROOM|DATE" returns that day's k bookings. O(1) avg
     4. Linear search over those k bookings for an overlap.            O(k)
-       (Binary search runs on the same sorted day to compare.)        O(log k)
-    5a. No overlap: append the record to the dynamic array,           O(1) amortised
-        and insertion-sort it into the room's day.                     O(k)
+    5a. No overlap: append the record to the dynamic array            O(1) amortised
+        and merge-sort the room's day back into time order.            O(k log k)
     5b. Overlap: report the clashing booking, the next free slot in
-        the same room (binary search) and up to three free rooms in
-        the nearest buildings (BFS over the campus graph).
+        the same room (a linear walk along the sorted day) and up to
+        three free rooms in the nearest buildings (BFS over the graph).
 """
 
 import datetime
 
-from .bst import BinarySearchTree, normalize_key
-from .counter import OpCounter
+from .counter import OpCounter, tick
 from .dynamic_array import DynamicArray
 from .graph import Graph
 from .hash_table import HashTable
-from .min_heap import MinHeap
 from .models import CANCELLED, CONFIRMED, Building, Reservation
-from .searching import linear_search, linear_search_first, lower_bound
-from .sorting import insert_sorted, merge_sort, quick_sort
+from .searching import linear_search, linear_search_first
+from .sorting import merge_sort
 from .timeutil import CLOSING, OPENING, overlaps, span
 from .validation import validate_request
 
 SORT_ORDERS = (
     ("datetime", "Date and time", "Merge sort"),
     ("room", "Room", "Merge sort"),
-    ("participants", "Participants (largest first)", "Quicksort"),
+    ("participants", "Participants (largest first)", "Merge sort"),
 )
+
+
+def normalize_key(code):
+    """Room codes are compared case-insensitively and with single spaces."""
+    return " ".join(str(code).split()).casefold()
 
 
 class ReservationError(Exception):
@@ -50,14 +59,8 @@ class ConflictCheck:
         self.room, self.date, self.start, self.end = room, date, start, end
         self.day_size = 0             # k: bookings that room has that day
         self.hash_probes = 0          # entries compared inside the hash bucket
-        self.linear_comparisons = 0   # proposal algorithm
-        self.binary_comparisons = 0   # comparison algorithm
+        self.linear_comparisons = 0   # bookings the linear search looked at
         self.conflict = None          # the clashing Reservation, if any
-        self.binary_conflict = None   # what binary search found (must match)
-
-    @property
-    def agrees(self):
-        return self.conflict is self.binary_conflict
 
 
 class Suggestion:
@@ -99,9 +102,8 @@ class Metrics:
         self.search = None          # (description, records checked, matches found)
         self.sort = None            # (algorithm, label, comparisons, size)
         self.conflict = None        # ConflictCheck
-        self.room_lookup = None     # (code, comparisons, found?)
-        self.upcoming = None        # (heap size, comparisons)
-        self.route = None           # (from, to, buildings on the route, edges relaxed)
+        self.room_lookup = None     # (code, entries compared in the bucket, found?)
+        self.upcoming = None        # (bookings still to come, comparisons to sort them)
 
 
 # ---------------------------------------------------------------------------
@@ -124,16 +126,18 @@ class ReservationManager:
         for day in holidays:
             self.holidays.put(str(day), True)
 
-        # Room directory: sort by code with merge sort, then build a balanced BST.
-        pairs = DynamicArray()
+        # Room directory: a hash table keyed by room code for O(1) lookups,
+        # and the same rooms in a dynamic array, merge-sorted A-Z for listing.
+        self.room_index = HashTable(64)          # normalised code -> Room
+        listing = DynamicArray()
         for room in rooms:
-            pairs.append((normalize_key(room.code), room))
-        pairs = merge_sort(pairs, key=lambda pair: pair[0])
-        self.rooms = BinarySearchTree.build_balanced(pairs)
+            self.room_index.put(normalize_key(room.code), room)
+            listing.append(room)
+        self.rooms = merge_sort(listing, key=lambda r: normalize_key(r.code))
 
         # Rooms grouped by building, smallest first (stable merge sort keeps A-Z ties).
         self.rooms_by_building = HashTable(32)
-        for room in self.rooms.in_order():
+        for room in self.rooms:
             group = self.rooms_by_building.get(room.building)
             if group is None:
                 group = DynamicArray()
@@ -148,7 +152,7 @@ class ReservationManager:
         for building in self.rooms_by_building.keys():
             self.campus.add_vertex(building)
         for edge in building_edges:
-            self.campus.add_edge(*edge)          # (u, v) or (u, v, metres)
+            self.campus.add_edge(edge[0], edge[1])   # (u, v) or (u, v, metres)
 
         self.places = HashTable(32)              # building code -> Building (name, map position)
         self.metrics = Metrics()
@@ -180,19 +184,20 @@ class ReservationManager:
 
     # ================================================================== rooms
     def find_room(self, code, record=True):
-        """BST search for a room by code. O(log r) on the balanced tree."""
-        counter = OpCounter()
-        room = self.rooms.search(code, counter)
+        """Hash table lookup of a room by code. O(1) on average."""
+        room = self.room_index.get(normalize_key(code))
         if record:
-            self.metrics.room_lookup = (code, counter.count, room is not None)
+            self.metrics.room_lookup = (code, self.room_index.last_probes, room is not None)
         return room
 
     def all_rooms(self):
-        """Every room A-Z (in-order traversal). O(r)."""
-        return self.rooms.in_order()
+        """Every room A-Z (merge-sorted once when the manager is built)."""
+        return self.rooms.copy()
 
     def filter_rooms(self, building="", min_capacity=0):
-        return self.rooms.filter_in_order(
+        """Linear search over the A-Z room list. O(r)."""
+        return linear_search(
+            self.rooms,
             lambda r: (not building or r.building == building) and r.capacity >= (min_capacity or 0))
 
     def buildings(self):
@@ -204,14 +209,19 @@ class ReservationManager:
         return self.day_index.get(self.day_key(room_code, date))
 
     def _index_insert(self, position):
-        """Insertion-sort a confirmed record into its room's day. O(k)."""
+        """Add a confirmed record to its room's day, kept in start-time order.
+
+        The position is appended to the day's dynamic array, then the day is
+        merge-sorted by start time and stored back under "ROOM|DATE".
+        O(k log k) for the k bookings that room has that day.
+        """
         record = self.records[position]
         key = self.day_key(record.room, record.date)
         positions = self.day_index.get(key)
         if positions is None:
             positions = DynamicArray()
-            self.day_index.put(key, positions)
-        insert_sorted(positions, position, key=lambda p: self.records[p].start)
+        positions.append(position)
+        self.day_index.put(key, merge_sort(positions, key=lambda p: self.records[p].start))
 
     def _index_remove(self, position):
         """Take a record out of its room's day (cancel). O(k)."""
@@ -237,8 +247,8 @@ class ReservationManager:
     def check_conflict(self, room_code, date, start, end, record=True):
         """Find a booking that overlaps [start, end) in this room on this day.
 
-        Runs the proposal's linear search over the k bookings returned by the
-        hash table, and binary search on the same sorted day for comparison.
+        The hash table returns the k bookings for "ROOM|DATE" in O(1) on
+        average; linear search then checks each of them for an overlap, O(k).
         """
         check = ConflictCheck(room_code, date, start, end)
         positions = self._day_positions(room_code, date)
@@ -258,15 +268,6 @@ class ReservationManager:
         )
         check.conflict = None if found is None else self.records[found]
         check.linear_comparisons = linear.count
-
-        # Binary search: bookings in a day never overlap each other, so when
-        # sorted by start they are also sorted by end. Find the first booking
-        # that ends after our start; we clash only if it also starts before our end.
-        binary = OpCounter()
-        i = lower_bound(len(positions), lambda idx: self.records[positions[idx]].end > start, binary)
-        if i < len(positions) and self.records[positions[i]].start < end:
-            check.binary_conflict = self.records[positions[i]]
-        check.binary_comparisons = binary.count
 
         if record:
             self.metrics.conflict = check
@@ -288,23 +289,21 @@ class ReservationManager:
     def next_free_slot(self, room_code, date, duration, not_before=OPENING, counter=None):
         """First free slot of ``duration`` minutes starting at or after ``not_before``.
 
-        Binary search jumps to the first booking that ends after ``not_before``
-        (O(log k)); from there we walk forward until a gap is long enough.
-        Returns (start, end) or None.
+        Walks the room's day (already sorted by start time) from the front,
+        keeping a cursor at the end of the last booking passed, until a gap
+        is long enough. O(k). Returns (start, end) or None.
         """
-        positions = self._day_positions(room_code, date)
-        if positions is None:
-            positions = DynamicArray()
         cursor = max(not_before, OPENING)
-        i = lower_bound(len(positions), lambda idx: self.records[positions[idx]].end > cursor, counter)
-        while True:
-            next_start = self.records[positions[i]].start if i < len(positions) else CLOSING
-            if next_start - cursor >= duration and cursor + duration <= CLOSING:
-                return cursor, cursor + duration
-            if i >= len(positions):
-                return None
-            cursor = max(cursor, self.records[positions[i]].end)
-            i += 1
+        for booking in self.day_schedule(room_code, date):
+            tick(counter)
+            if booking.end <= cursor:
+                continue                              # already over by the cursor
+            if booking.start - cursor >= duration:
+                break                                 # the gap before this booking fits
+            cursor = booking.end
+        if cursor + duration <= CLOSING:
+            return cursor, cursor + duration
+        return None
 
     def suggest_same_room(self, room_code, date, start, end):
         """Next free slot of the same length: later that day first, else earlier."""
@@ -366,14 +365,14 @@ class ReservationManager:
         return results
 
     def sort(self, results, order="datetime"):
-        """Sort results with merge sort (date/time, room) or quicksort (participants)."""
+        """Sort results with merge sort by date/time, room, or participants. O(n log n)."""
         counter = OpCounter()
         if order == "room":
             label, algorithm = "Room", "Merge sort"
             ordered = merge_sort(results, key=lambda r: (normalize_key(r.room), r.date, r.start), counter=counter)
         elif order == "participants":
-            label, algorithm = "Participants", "Quicksort"
-            ordered = quick_sort(results, key=lambda r: (-r.participants, r.date, r.start, r.number),
+            label, algorithm = "Participants", "Merge sort"
+            ordered = merge_sort(results, key=lambda r: (-r.participants, r.date, r.start, r.number),
                                  counter=counter)
         else:
             label, algorithm = "Date and time", "Merge sort"
@@ -386,23 +385,25 @@ class ReservationManager:
         return self.sort(self.search(date=date, status=CONFIRMED), "datetime")
 
     def upcoming(self, today, now_minutes=0, limit=5, owner=None):
-        """The next ``limit`` confirmed bookings, using a min-heap. O(n + limit log n).
+        """The next ``limit`` confirmed bookings.
 
-        With ``owner``, only that account's bookings go into the heap.
+        Linear search keeps the bookings that haven't finished yet (only that
+        account's, with ``owner``); merge sort puts them in date and time
+        order; the first ``limit`` are returned. O(n + u log u) for u upcoming.
         """
         today = str(today)
-        pairs = DynamicArray()
-        for r in self.records:
-            if owner is not None and r.owner != owner:
-                continue
-            if r.is_active and (r.date > today or (r.date == today and r.end > now_minutes)):
-                pairs.append(((r.date, r.start, r.number), r))
+        later = linear_search(
+            self.records,
+            lambda r: (owner is None or r.owner == owner) and r.is_active
+            and (r.date > today or (r.date == today and r.end > now_minutes)))
         counter = OpCounter()
-        heap = MinHeap.heapify(pairs, counter)
+        ordered = merge_sort(later, key=lambda r: (r.date, r.start, r.number), counter=counter)
         result = DynamicArray()
-        while len(result) < limit and not heap.is_empty():
-            result.append(heap.pop()[1])
-        self.metrics.upcoming = (len(pairs), counter.count)
+        for r in ordered:
+            if len(result) == limit:
+                break
+            result.append(r)
+        self.metrics.upcoming = (len(later), counter.count)
         return result
 
     def counts(self, owner=None):
@@ -439,16 +440,6 @@ class ReservationManager:
     def building(self, code):
         """The Building for ``code`` (falls back to the bare code). O(1) average."""
         return self.places.get(code) or Building(code)
-
-    def route(self, start, goal):
-        """Shortest walk between two buildings (Dijkstra + MinHeap + Stack).
-
-        Returns (route, metres). O((V + E) log V).
-        """
-        counter = OpCounter()
-        path, metres = self.campus.shortest_path(start, goal, counter)
-        self.metrics.route = (start, goal, len(path), counter.count)
-        return path, metres
 
     # =============================================================== commands
     def _validate(self, request, today):

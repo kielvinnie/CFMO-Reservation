@@ -91,15 +91,13 @@
             {% if start or goal %}<a class="btn btn--ghost" href="{% url 'campus_map' %}{% if selected %}?building={{ selected|urlencode }}{% endif %}">Clear</a>{% endif %}
           </div>
         </form>
-        {% if steps %}
+        {% if trip %}
           {% if walking_url %}
-            <p class="muted" style="font-size: 13.5px; margin: 16px 0 12px">From {{ steps.0.name }} to {{ goal_name }}: about {{ metres }} m, roughly {{ minutes }} minute{{ minutes|pluralize }} on foot. Distances are straight lines between buildings.</p>
+            <p class="muted" style="font-size: 13.5px; margin: 16px 0 12px">From {{ trip.0.name }} to {{ trip.1.name }}. Google Maps shows the walking route and how long it takes.</p>
             <a class="btn btn--secondary" style="width: 100%; justify-content: center" href="{{ walking_url }}" target="_blank" rel="noopener">{% icon 'route' 16 %} Walking directions in Google Maps {% icon 'external' 14 %}</a>
           {% else %}
-            <p class="muted" style="font-size: 13px">You're already there.</p>
+            <p class="muted" style="font-size: 13px; margin-top: 14px">You're already there.</p>
           {% endif %}
-        {% elif no_route %}
-          <div class="empty" style="margin-top: 14px; padding: 16px"><strong>No route found.</strong>Try the walking directions in Google Maps instead.</div>
         {% endif %}
       </div>
     </section>

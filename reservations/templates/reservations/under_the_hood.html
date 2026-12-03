@@ -20,9 +20,9 @@
         <thead><tr><th>Operation</th><th>Algorithm</th><th>What happened</th><th>Cost</th></tr></thead>
         <tbody>
           <tr>
-            <td>Conflict check</td><td>Hash lookup, then linear search <span class="muted">(binary search to compare)</span></td>
+            <td>Conflict check</td><td>Hash table lookup, then linear search</td>
             <td>{% if m.conflict %}{{ m.conflict.room }} on {{ m.conflict.date|niceday }}, {{ m.conflict.start|clock }}–{{ m.conflict.end|clock }}: {{ m.conflict.day_size }} booking{{ m.conflict.day_size|pluralize }} that day, {% if m.conflict.conflict %}clash with {{ m.conflict.conflict.ref }}{% else %}no clash{% endif %}{% else %}<span class="muted">No booking attempted yet</span>{% endif %}</td>
-            <td class="nowrap">{% if m.conflict %}{{ m.conflict.linear_comparisons }} linear · {{ m.conflict.binary_comparisons }} binary{% endif %}</td>
+            <td class="nowrap">{% if m.conflict %}{{ m.conflict.linear_comparisons }} compared{% endif %}</td>
           </tr>
           <tr>
             <td>Search</td><td>Linear search</td>
@@ -30,18 +30,18 @@
             <td class="nowrap">{% if m.search %}{{ m.search.1 }} records checked{% endif %}</td>
           </tr>
           <tr>
-            <td>Sort</td><td>{% if m.sort %}{{ m.sort.0 }}{% else %}Merge sort / quicksort{% endif %}</td>
+            <td>Sort</td><td>Merge sort</td>
             <td>{% if m.sort %}{{ m.sort.3 }} records by {{ m.sort.1|lower }}{% else %}<span class="muted">No sort yet</span>{% endif %}</td>
             <td class="nowrap">{% if m.sort %}{{ m.sort.2 }} comparisons{% endif %}</td>
           </tr>
           <tr>
-            <td>Room lookup</td><td>Binary search tree</td>
+            <td>Room lookup</td><td>Hash table</td>
             <td>{% if m.room_lookup %}“{{ m.room_lookup.0 }}” {% if m.room_lookup.2 %}found{% else %}not found{% endif %}{% else %}<span class="muted">No lookup yet</span>{% endif %}</td>
-            <td class="nowrap">{% if m.room_lookup %}{{ m.room_lookup.1 }} comparisons{% endif %}</td>
+            <td class="nowrap">{% if m.room_lookup %}{{ m.room_lookup.1 }} entr{{ m.room_lookup.1|pluralize:"y,ies" }} compared{% endif %}</td>
           </tr>
           <tr>
-            <td>Upcoming bookings</td><td>Min-heap</td>
-            <td>{% if m.upcoming %}Built a heap of {{ m.upcoming.0 }} and took the top five{% else %}<span class="muted">Open the dashboard first</span>{% endif %}</td>
+            <td>Upcoming bookings</td><td>Linear search, then merge sort</td>
+            <td>{% if m.upcoming %}Sorted the {{ m.upcoming.0 }} booking{{ m.upcoming.0|pluralize }} still ahead and took the first five{% else %}<span class="muted">Open the dashboard first</span>{% endif %}</td>
             <td class="nowrap">{% if m.upcoming %}{{ m.upcoming.1 }} comparisons{% endif %}</td>
           </tr>
         </tbody>
@@ -84,50 +84,13 @@
       <div class="row" style="margin-top: 12px">
         {% for s in sample_keys %}<span class="code-chip" title="bucket {{ s.bucket }}">{{ s.key }} → {{ s.k }}</span>{% endfor %}
       </div>
-      <p class="muted" style="font-size: 13px; margin-top: 12px">Collisions share a bucket in a linked list. The table doubles when it's more than 75% full ({{ table.resizes }} time{{ table.resizes|pluralize }} so far).</p>
+      <p class="muted" style="font-size: 13px; margin-top: 12px">Collisions share a bucket in a chain (a small dynamic array). Room lookups use a second table of {{ rooms_table.size }} rooms in {{ rooms_table.buckets }} buckets (load {{ rooms_table.load }}, longest chain {{ rooms_table.longest }}). The table doubles when it's more than 75% full ({{ table.resizes }} time{{ table.resizes|pluralize }} so far).</p>
     </div>
   </section>
 </div>
 
-<div class="section-title"><h2>Supporting structures</h2><span class="badge">From the slides</span></div>
+<div class="section-title"><h2>Campus graph</h2><span class="badge">Free rooms nearby</span></div>
 <div class="grid grid--2">
-  <section class="card">
-    <div class="card__head"><h2>{% icon 'clock' 18 %} Min-heap of upcoming bookings</h2><span class="badge">{{ heap_size }} items</span></div>
-    <div class="card__body">
-      <div class="heap-array">
-        {% for cell in heap_cells %}
-          <div class="heap-cell {% if forloop.first %}is-top{% endif %}">
-            <em>[{{ cell.index }}] level {{ cell.level }}</em>
-            <b>{{ cell.r.ref }}</b>
-            <small>{{ cell.r.date|niceday }} {{ cell.r.start|clock }}</small>
-          </div>
-        {% empty %}
-          <div class="empty" style="padding: 18px; width: 100%"><strong>No upcoming bookings.</strong></div>
-        {% endfor %}
-      </div>
-      <p class="muted" style="font-size: 13px; margin-top: 12px">The heap's array (first 15 slots). Each parent is earlier than its children, so the top is always the next booking. Building it is O(n); each pop is O(log n).</p>
-    </div>
-  </section>
-
-  <section class="card">
-    <div class="card__head"><h2>{% icon 'door' 18 %} Binary search tree of rooms</h2></div>
-    <div class="card__body">
-      <div class="metric-row">
-        <div class="metric"><b>{{ tree.size }}</b><small>rooms</small></div>
-        <div class="metric"><b>{{ tree.height }}</b><small>height</small></div>
-        <div class="metric"><b>{{ tree.ideal }}</b><small>best possible</small></div>
-      </div>
-      <div class="tree">
-        {% for level in tree.levels %}
-          <div class="tree__level" style="grid-template-columns: repeat({{ level|length }}, minmax(0, 1fr))">
-            {% for room in level %}<span class="tree__node {% if forloop.parentloop.first %}is-root{% endif %} {% if not room %}is-empty{% endif %}" title="{{ room.code }}">{{ room.code|default:"·" }}</span>{% endfor %}
-          </div>
-        {% endfor %}
-      </div>
-      <p class="muted" style="font-size: 13px; margin-top: 12px">Top four levels. Built from the sorted room list with the middle room as the root, so any room is found in at most {{ tree.height }} comparisons.</p>
-    </div>
-  </section>
-
   <section class="card" style="grid-column: 1 / -1">
     <div class="card__head">
       <h2>{% icon 'map' 18 %} Campus graph and breadth-first search</h2>
@@ -158,21 +121,14 @@
     <table class="table table--compact">
       <thead><tr><th>Structure or algorithm</th><th>Used for</th><th>Time</th><th>Space</th></tr></thead>
       <tbody>
-        <tr><td>Dynamic array</td><td>All reservation records</td><td><span class="bigO">O(1)</span> index, <span class="bigO">O(1)*</span> append</td><td><span class="bigO">O(n)</span></td></tr>
-        <tr><td>Hash table (chaining)</td><td>Room + date → day's bookings</td><td><span class="bigO">O(1)</span> average, <span class="bigO">O(n)</span> worst</td><td><span class="bigO">O(n + m)</span></td></tr>
-        <tr><td>Linear search</td><td>Search; conflict check over k</td><td><span class="bigO">O(n)</span> / <span class="bigO">O(k)</span></td><td><span class="bigO">O(1)</span></td></tr>
-        <tr><td>Merge sort</td><td>Date/time and room listings</td><td><span class="bigO">O(n log n)</span></td><td><span class="bigO">O(n)</span></td></tr>
-        <tr><td>Binary search</td><td>Next free slot; conflict check comparison</td><td><span class="bigO">O(log k)</span></td><td><span class="bigO">O(1)</span></td></tr>
-        <tr><td>Insertion sort pass</td><td>Keep each room's day in order</td><td><span class="bigO">O(k)</span></td><td><span class="bigO">O(1)</span></td></tr>
-        <tr><td>Quicksort</td><td>Sort by participants</td><td><span class="bigO">O(n log n)</span> avg, <span class="bigO">O(n²)</span> worst</td><td><span class="bigO">O(log n)</span></td></tr>
-        <tr><td>Queue · Stack</td><td>BFS frontier · putting a Dijkstra route in order</td><td><span class="bigO">O(1)</span> per operation</td><td><span class="bigO">O(n)</span></td></tr>
-        <tr><td>Min-heap</td><td>Next five bookings</td><td><span class="bigO">O(n)</span> build, <span class="bigO">O(log n)</span> pop</td><td><span class="bigO">O(n)</span></td></tr>
-        <tr><td>Binary search tree</td><td>Room directory</td><td><span class="bigO">O(log r)</span> search (balanced)</td><td><span class="bigO">O(r)</span></td></tr>
+        <tr><td>Dynamic array</td><td>All reservation records; each room's day; hash chains; BFS frontier</td><td><span class="bigO">O(1)</span> index, <span class="bigO">O(1)*</span> append</td><td><span class="bigO">O(n)</span></td></tr>
+        <tr><td>Hash table (chaining)</td><td>Room + date → day's bookings; room code → room</td><td><span class="bigO">O(1)</span> average, <span class="bigO">O(n)</span> worst</td><td><span class="bigO">O(n + m)</span></td></tr>
+        <tr><td>Linear search</td><td>Search; conflict check over k; room filters; next free slot</td><td><span class="bigO">O(n)</span> / <span class="bigO">O(k)</span></td><td><span class="bigO">O(1)</span></td></tr>
+        <tr><td>Merge sort</td><td>Every ordered list: time, room, participants, upcoming, each day</td><td><span class="bigO">O(n log n)</span></td><td><span class="bigO">O(n)</span></td></tr>
         <tr><td>Graph + BFS</td><td>Nearest free room</td><td><span class="bigO">O(V + E)</span></td><td><span class="bigO">O(V + E)</span></td></tr>
-        <tr><td>Dijkstra (MinHeap + Stack)</td><td>Shortest walk between two buildings (Campus Map)</td><td><span class="bigO">O((V + E) log V)</span></td><td><span class="bigO">O(V)</span></td></tr>
       </tbody>
     </table>
   </div>
-  <div class="card__foot">n = reservations, k = bookings in one room on one day, m = hash buckets, r = rooms, V/E = buildings/links. * amortised.</div>
+  <div class="card__foot">n = reservations, k = bookings in one room on one day, m = hash buckets, V/E = buildings/links. * amortised.</div>
 </section>
 {% endblock %}

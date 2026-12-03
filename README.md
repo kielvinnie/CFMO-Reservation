@@ -9,7 +9,7 @@ the next free time in the same room or free rooms in the nearest buildings.
 There are two kinds of accounts. **Students** book rooms and manage their own reservations; other
 people's bookings show up only as "Reserved". **Admins** (the CFMO office) see every reservation, book
 for anyone, cancel any booking, manage accounts, and open Under the Hood. Everyone gets a Campus Map
-(rooms by building, and the route between two buildings) and a Help page with the CFMO's contact details.
+(rooms by building, and walking directions between two buildings) and a Help page with the CFMO's contact details.
 
 Django is only the front door. All searching, sorting and indexing happens in the `core/` package,
 which is plain Python with hand-written data structures and no Django imports. Django's built-in auth
@@ -75,8 +75,8 @@ This replaces the reservations with fresh sample bookings around today's date an
    and EagleSpace offers **2:30–3:30 PM** (the example from our proposal) plus free rooms nearby.
 3. Sign out and sign in as **admin1**. Open the 1:30 PM booking and cancel it: the slot is free again,
    so andrew's 2:00–3:00 PM request now goes through.
-4. Open **Map**: pick PLDT-CTC Building to drop a pin on it and see its rooms, then find the way from
-   CTC to Gonzaga.
+4. Open **Map**: pick PLDT-CTC Building to drop a pin on it and see its rooms, then get walking
+   directions from CTC to Gonzaga.
 5. Open **Help**, then (as admin1) **Under the Hood** and **Accounts**.
 
 To freeze the date for a repeatable demo, set `EAGLESPACE_TODAY = '2026-12-01'` in
@@ -88,18 +88,18 @@ To freeze the date for a repeatable demo, set `EAGLESPACE_TODAY = '2026-12-01'` 
 python manage.py test
 ```
 
-Runs all 106 tests: 72 for the core (`tests/`) and 34 for the screens, sign-in and permissions
+Runs all 91 tests: 57 for the core (`tests/`) and 34 for the screens, sign-in and permissions
 (`reservations/tests.py`).
 The **Testing** panel in VS Code (beaker icon) runs the core tests on their own.
 
 ## Benchmarks (for the complexity analysis)
 
 ```powershell
-python benchmarks/benchmark.py          # about a minute
+python benchmarks/benchmark.py          # about half a minute
 python benchmarks/benchmark.py --quick  # a few seconds
 ```
 
-Prints Markdown tables (sorting, conflict check, hash lookup vs. linear scan) and saves
+Prints Markdown tables (merge sort, dynamic array appends, hash lookup vs. linear scan) and saves
 `benchmarks/results.csv`. With `pip install matplotlib` it also saves charts as PNG files.
 
 ---
@@ -113,14 +113,9 @@ CFMO Reservation/
 ├── core/                   ← the algorithms and data structures (no Django)
 │   ├── dynamic_array.py    DynamicArray: every reservation record           (proposal)
 │   ├── hash_table.py       HashTable: "ROOM|DATE" → that day's bookings      (proposal)
-│   ├── linked_list.py      LinkedList: hash table chains, queue nodes
-│   ├── fifo_queue.py       Queue: BFS frontier, level-by-level tree walk
-│   ├── stack.py            Stack: puts a Dijkstra route in order (Campus Map)
-│   ├── min_heap.py         MinHeap: the next five upcoming bookings
-│   ├── bst.py              BinarySearchTree: room directory
+│   ├── searching.py        linear search                                     (proposal)
+│   ├── sorting.py          merge sort                                        (proposal)
 │   ├── graph.py            Graph + BFS: nearest building with a free room
-│   ├── searching.py        linear search (proposal), binary search
-│   ├── sorting.py          merge sort (proposal), quicksort, insertion/bubble/selection sort
 │   ├── validation.py       CFMO booking rules
 │   ├── manager.py          ReservationManager: ties everything together
 │   ├── models.py           Room, BookingRequest, Reservation
@@ -141,24 +136,14 @@ CFMO Reservation/
 
 | What | File | Used for | Time |
 |---|---|---|---|
-| Dynamic array **(proposal)** | `core/dynamic_array.py` | Every reservation; ES-0007 is index 6 | O(1) index, O(1) amortised append |
-| Hash table, chaining **(proposal)** | `core/hash_table.py` | Room + date → that day's bookings; username → booking counts (Accounts page) | O(1) average |
-| Linear search **(proposal)** | `core/searching.py` | Search by room/date/requester; conflict check over k bookings | O(n) / O(k) |
-| Merge sort **(proposal)** | `core/sorting.py` | Date/time and room listings (stable) | O(n log n) |
-| Linked list | `core/linked_list.py` | Hash chains and queue nodes | O(1) at the ends |
-| Queue | `core/fifo_queue.py` | BFS frontier (nearest building first) | O(1) |
-| Stack | `core/stack.py` | Put a Dijkstra route in order (it is found goal-first) | O(1) |
-| Min-heap | `core/min_heap.py` | Next five bookings on the dashboard; Dijkstra's frontier | O(n) build, O(log n) pop |
-| Binary search tree | `core/bst.py` | Room directory, built balanced | O(log r) search |
-| Graph + BFS | `core/graph.py` | Suggest free rooms, nearest building first | O(V + E) |
-| Dijkstra (MinHeap + Stack) | `core/graph.py` | Shortest walk between two buildings on the Campus Map | O((V + E) log V) |
-| Binary search | `core/searching.py` | Next free slot; compared against linear conflict check | O(log k) |
-| Insertion sort pass | `core/sorting.py` | Keep each room's day in time order | O(k) |
-| Quicksort | `core/sorting.py` | Sort by number of participants | O(n log n) average |
-| Bubble / selection / insertion sort | `core/sorting.py` | Benchmark baselines | O(n²) |
-| Recursion | `bst.py`, `sorting.py` | Merge sort, quicksort, BST build and traversals | — |
+| Dynamic array **(proposal)** | `core/dynamic_array.py` | Every reservation (ES-0007 is index 6); each room's bookings for a day; the hash table's chains; the BFS frontier | O(1) index, O(1) amortised append |
+| Hash table, chaining **(proposal)** | `core/hash_table.py` | Room + date → that day's bookings; room code → room; username → booking counts (Accounts page); the graph's adjacency list | O(1) average |
+| Linear search **(proposal)** | `core/searching.py` | Search by room/date/requester; conflict check over k bookings; room filters; next free slot | O(n) / O(k) |
+| Merge sort **(proposal)** | `core/sorting.py` | Every ordered list: by date/time, room or participants; each room's day; the next five bookings; rooms A–Z | O(n log n) |
+| Graph + BFS | `core/graph.py` | Suggest free rooms, nearest building first (built from the hash table and dynamic array) | O(V + E) |
 
-Python's `list` is only used as a raw fixed-size block inside these classes. `dict`, `set`, `sorted()`,
+Only these are used: the four from the proposal, plus the graph and BFS for free rooms nearby. Python's
+`list` is only used as a raw fixed-size block inside these classes. `dict`, `set`, `sorted()`,
 `list.sort()`, `heapq`, `bisect` and `collections` are never used for searching, sorting or indexing.
 
 ## Screens
@@ -198,11 +183,11 @@ Turn rules off for testing in `cfmo_portal/settings.py`:
 - `rooms.json`: the 127 rooms in the CFMO "Venue & Equipment – LS Facilities" list that have a capacity
   (the LS Promenade has none, so it is left out).
 - `buildings.json`: each building's full name and location (latitude, longitude) from Google Maps, and
-  which buildings are next to each other with the distance in metres. Links were made by a rule, not by
-  hand: buildings within 145 m are linked, any cut-off group is joined by its shortest link, and the three
-  places with no Google Maps place (Bellarmine Field, SEC Field, the SS/SEC Foyers, marked `estimated`)
-  link to their two nearest buildings. A test checks that every route is no more than about 1.6 times
-  the straight-line distance.
+  which buildings are next to each other (the distance in metres is kept for reference). Links were made
+  by a rule, not by hand: buildings within 145 m are linked, any cut-off group is joined by its shortest
+  link, and the three places with no Google Maps place (Bellarmine Field, SEC Field, the SS/SEC Foyers,
+  marked `estimated`) link to their two nearest buildings. A test checks that BFS reaches every building
+  from every other one.
 - `holidays.json`: fixed-date Philippine holidays; add special non-working days and university holidays.
 - `reservations.json`: written after every change. Each booking keeps the username of the account that
   made it (`owner`). It is saved to a temporary file first and then swapped
@@ -213,17 +198,18 @@ Turn rules off for testing in `cfmo_portal/settings.py`:
 
 - **Reference numbers are array positions.** ES-0007 is index 6, so finding a reservation is O(1).
   Records are never deleted (cancelled ones are marked), so positions stay valid.
-- **Each room's day stays sorted by start time.** New bookings are placed with one insertion-sort pass,
-  which is what lets binary search work on it.
-- **The room tree is built balanced** from the sorted room list. Inserting the rooms in alphabetical order
-  would give a tree 127 levels tall; the balanced one is 7.
-- **Merge sort for listings, quicksort for participants.** Merge sort is stable and always O(n log n);
-  quicksort is fast on average but not stable, which doesn't matter for that ordering.
+- **Only the proposal's four, plus the graph.** The dynamic array, hash table, linear search and merge
+  sort do all the work; the graph and BFS (built from the same two structures) find free rooms nearby.
+- **Each room's day stays sorted by start time.** A new booking is appended to that day's dynamic array,
+  which is then merge-sorted (k is at most 27 half-hour slots, so this is cheap). The free-slot finder
+  then walks the day once from the front.
+- **Rooms live in a hash table** keyed by room code, so looking one up is O(1) on average; a merge-sorted
+  copy gives the A–Z list.
+- **Merge sort for every ordering.** It is stable and always O(n log n), so ties keep their order.
 - **One manager, one lock.** The development server handles requests on several threads, so every
   request locks the manager while it reads or changes it.
 - **The Campus Map uses Google Maps.** Picking a building drops a pin on its location in an embedded
-  Google map (no API key needed); "Find the way" lists the buildings you pass on the shortest walk
-  (Dijkstra over the campus graph, with each link's length in metres) and opens Google's walking directions. The OrSem campus map is linked too, since it can't be embedded.
+  Google map (no API key needed); "Find the way" opens Google's walking directions between two buildings. The OrSem campus map is linked too, since it can't be embedded.
 - **Help page details** come from CFMO memos and the Ateneo directory; update
   `reservations/templates/reservations/help.html` if they change.
 - **Accounts use Django's database; reservations don't.** Passwords need proper hashing and sessions,
@@ -231,4 +217,3 @@ Turn rules off for testing in `cfmo_portal/settings.py`:
   `reservations/permissions.py` decides who sees what. A deleted account's bookings stay on the calendar.
 - **Students can't book under another name.** The requester field is locked to their account's name
   (a disabled Django field ignores whatever the browser sends).
-- **Minimum spanning trees aren't used**: no reservation task needs the cheapest way to connect every building.

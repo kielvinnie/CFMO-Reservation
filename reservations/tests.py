@@ -203,7 +203,7 @@ class AdminScreenTests(EagleSpaceTestCase):
             self.assertEqual(m.metrics.sort[0], "Merge sort")
         self.client.get(reverse("search"), {"sort": "participants"})
         with services.manager() as m:
-            self.assertEqual(m.metrics.sort[0], "Quicksort")
+            self.assertEqual(m.metrics.sort[:2], ("Merge sort", "Participants"))
         response = self.client.get(reverse("search"), {"requester": "maria"})
         self.assertContains(response, "Maria Santos")
         response = self.client.get(reverse("search"), {"date": "not-a-date"})
@@ -339,14 +339,16 @@ class MapAndHelpTests(EagleSpaceTestCase):
         page = self.client.get(reverse("campus_map"), {"building": "Nowhere"})
         self.assertContains(page, "Pick a building.")
 
-    def test_route_between_two_buildings(self):
+    def test_walking_directions_between_two_buildings(self):
         self.as_student()
         page = self.client.get(reverse("campus_map"), {"from": "CTC", "to": "Faber Hall"})
-        self.assertEqual(page.context["steps"][0].code, "CTC")
-        self.assertEqual(page.context["steps"][-1].code, "Faber Hall")
+        self.assertEqual(page.context["trip"][0].code, "CTC")
+        self.assertEqual(page.context["trip"][1].code, "Faber Hall")
         self.assertContains(page, "travelmode=walking")
+        page = self.client.get(reverse("campus_map"), {"from": "CTC", "to": "CTC"})
+        self.assertContains(page, "already there")
         page = self.client.get(reverse("campus_map"), {"from": "CTC", "to": "Nowhere"})
-        self.assertTrue(page.context["no_route"])
+        self.assertIsNone(page.context["trip"])
 
     def test_help_page_has_cfmo_contacts(self):
         self.as_student()

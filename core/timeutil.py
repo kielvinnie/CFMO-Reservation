@@ -23,11 +23,6 @@ def to_minutes(value):
     return int(hours) * 60 + int(minutes)
 
 
-def to_time(minutes):
-    """Convert minutes after midnight to a datetime.time."""
-    return datetime.time(minutes // 60, minutes % 60)
-
-
 def hhmm(minutes):
     """Minutes after midnight as 24-hour "HH:MM" text (for form fields)."""
     return f"{minutes // 60:02d}:{minutes % 60:02d}"

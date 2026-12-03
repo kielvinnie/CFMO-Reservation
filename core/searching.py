@@ -1,14 +1,13 @@
 """
-Searching algorithms.
+Linear search (proposal algorithm #1).
 
-linear_search (proposal algorithm #1)
-    Checks every record against the user's criteria. It needs no ordering, so
-    one function serves searches by room, date or requester. O(n).
+Checks items one by one against a condition. It needs no ordering, so one
+function serves every search in EagleSpace:
+  * searching reservations by room, date, requester or status     O(n)
+  * the conflict check over one room's bookings for one day        O(k)
+  * filtering the room directory by building and size              O(r)
 
-lower_bound / binary_search
-    Work on a sorted array and halve the range each step. EagleSpace keeps
-    each room's day sorted by start time, so binary search can find where a
-    new booking would go in O(log k) instead of O(k).
+linear_search returns every match; linear_search_first stops at the first.
 """
 
 from .counter import tick
@@ -39,45 +38,3 @@ def linear_search_first(array, predicate, counter=None):
         if predicate(item):
             return item
     return None
-
-
-def lower_bound(size, goes_right, counter=None):
-    """Binary search for the first index i in [0, size) where ``goes_right(i)`` is true.
-
-    ``goes_right`` must be monotonic over the range: False ... False True ... True.
-    Returns ``size`` if it is never true.
-
-    Each step looks at the middle index and throws away half of the range.
-    Time O(log size), extra space O(1).
-    """
-    lo, hi = 0, size
-    while lo < hi:
-        mid = (lo + hi) // 2
-        tick(counter)
-        if goes_right(mid):
-            hi = mid          # the answer is mid or to its left
-        else:
-            lo = mid + 1      # the answer is to the right of mid
-    return lo
-
-
-def binary_search(sorted_array, target, key=None, counter=None):
-    """Classic binary search: return the index of ``target`` or -1.
-
-    ``sorted_array`` must be sorted by ``key``. Time O(log n), space O(1).
-    """
-    if key is None:
-        def key(item):
-            return item
-    lo, hi = 0, len(sorted_array) - 1
-    while lo <= hi:
-        mid = (lo + hi) // 2
-        value = key(sorted_array[mid])
-        tick(counter)
-        if value == target:
-            return mid
-        if value < target:
-            lo = mid + 1
-        else:
-            hi = mid - 1
-    return -1

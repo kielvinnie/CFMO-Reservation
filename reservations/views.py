@@ -12,7 +12,6 @@ everything; students book rooms and manage their own reservations.
 """
 
 import datetime
-import math
 from urllib.parse import urlencode as query_string
 
 from django.conf import settings
@@ -30,7 +29,6 @@ from django.views.decorators.http import require_POST
 from core.counter import OpCounter
 from core.dynamic_array import DynamicArray
 from core.manager import SORT_ORDERS, ReservationError
-from core.min_heap import MinHeap
 from core.models import CANCELLED, CONFIRMED
 from core.searching import linear_search
 from core.sorting import merge_sort
@@ -132,7 +130,7 @@ def _admin_dashboard(request):
     today_iso = today.isoformat()
     with services.manager() as m:
         todays = m.bookings_on(today_iso)                      # linear search + merge sort
-        upcoming = m.upcoming(today_iso, services.now_minutes(), 5)   # min-heap
+        upcoming = m.upcoming(today_iso, services.now_minutes(), 5)   # linear search + merge sort
         confirmed, cancelled = m.counts()
         context = {
             "todays": todays,
@@ -142,7 +140,6 @@ def _admin_dashboard(request):
             "room_count": len(m.rooms),
             "building_count": m.campus.vertex_count,
             "earliest": earliest_bookable_date(today, m.holidays),
-            "heap_info": m.metrics.upcoming,
         }
     return render(request, "reservations/dashboard.html", context)
 
@@ -151,13 +148,11 @@ def _student_dashboard(request):
     today = services.today()
     username = request.user.username
     with services.manager() as m:
-        upcoming = m.upcoming(today.isoformat(), services.now_minutes(), 5, owner=username)   # min-heap
-        heap_info = m.metrics.upcoming
+        upcoming = m.upcoming(today.isoformat(), services.now_minutes(), 5, owner=username)   # linear search + merge sort
         confirmed, cancelled = m.counts(owner=username)
         context = {
             "upcoming": upcoming,
-            "upcoming_total": heap_info[0],
-            "heap_info": heap_info,
+            "upcoming_total": m.metrics.upcoming[0],
             "confirmed": confirmed,
             "cancelled": cancelled,
             "room_count": len(m.rooms),
@@ -176,9 +171,9 @@ def room_directory(request):
     min_capacity = max(0, _int(request.GET.get("min"), 0))
     query = request.GET.get("q", "").strip()
     with services.manager() as m:
-        exact = m.find_room(query) if query else None          # BST search
+        exact = m.find_room(query) if query else None          # hash table lookup
         lookup = m.metrics.room_lookup if query else None
-        rooms = m.filter_rooms(building, min_capacity)         # in-order traversal
+        rooms = m.filter_rooms(building, min_capacity)         # linear search over the A-Z list
         if query:
             needle = query.casefold()
             rooms = linear_search(rooms, lambda r: needle in r.code.casefold() or needle in r.name.casefold())
@@ -195,7 +190,6 @@ def room_directory(request):
             "exact": exact,
             "lookup": lookup,
             "total": len(m.rooms),
-            "tree_height": m.rooms.height(),
             "scale": min(largest, 300),
         }
     return render(request, "reservations/rooms.html", context)
@@ -216,7 +210,7 @@ def room_schedule(request, code):
         bookings = m.day_schedule(room.code, day_iso)          # hash table lookup
         gaps = m.free_gaps(room.code, day_iso)
 
-        # "Find the next free slot" uses binary search on the sorted day.
+        # "Find the next free slot" walks the sorted day from the front.
         finder = None
         if "duration" in request.GET:
             duration = min(max(_int(request.GET.get("duration"), 60), SLOT), CLOSING - OPENING)
@@ -356,7 +350,7 @@ def search(request):
     with services.manager() as m:
         results = m.search(room=room, date=date, requester=requester, status=status,     # linear search
                            owner=None if admin else request.user.username)
-        ordered = m.sort(results, order)                                              # merge sort / quicksort
+        ordered = m.sort(results, order)                                              # merge sort
         context = {
             "results": ordered,
             "rooms": m.all_rooms(),
@@ -452,15 +446,16 @@ def campus_map(request):
         codes = merge_sort(m.buildings(), key=lambda code: m.building(code).name.casefold())  # A-Z by full name
         if selected and not m.campus.has_vertex(selected):
             selected = ""
-        route, metres = m.route(start, goal) if start and goal else (DynamicArray(), None)   # Dijkstra
-        steps = [m.building(code) for code in route]
+        if not (m.campus.has_vertex(start) and m.campus.has_vertex(goal)):
+            start = goal = ""
+        trip = (m.building(start), m.building(goal)) if start else None
 
         buildings = []
         for code in codes:
             place = m.building(code)
             buildings.append({"code": code, "name": place.name, "selected": code == selected,
                               "rooms": len(m.rooms_by_building.get(code, ())),
-                              "url": "?" + urlencode({"building": code, **({"from": start, "to": goal} if start and goal else {})})})
+                              "url": "?" + urlencode({"building": code, **({"from": start, "to": goal} if start else {})})})
 
         detail = None
         if selected:
@@ -470,21 +465,18 @@ def campus_map(request):
                       "google_url": _google_place_url(place)}
         choices = [(code, m.building(code).name) for code in codes]
 
-        # The map shows the selected building, else the route's destination, else the whole campus.
+        # The map shows the selected building, else the destination, else the whole campus.
         if selected:
             focus = m.building(selected)
-        elif steps:
-            focus = steps[-1]
+        elif trip:
+            focus = trip[1]
         else:
             focus = None
-        walking_url = _walking_url(steps[0], steps[-1]) if len(steps) > 1 else ""
+        walking_url = _walking_url(trip[0], trip[1]) if trip and start != goal else ""
 
     return render(request, "reservations/campus_map.html", {
         "buildings": buildings, "detail": detail, "selected": selected,
-        "start": start, "goal": goal, "steps": steps, "walking_url": walking_url, "metres": metres,
-        "goal_name": steps[-1].name if steps else "",
-        "minutes": max(1, round(metres / 80)) if metres else 0,         # about 80 m a minute on foot
-        "no_route": bool(start and goal and not len(route)), "choices": choices,
+        "start": start, "goal": goal, "trip": trip, "walking_url": walking_url, "choices": choices,
         "embed_url": _map_embed_url(focus), "focus": focus, "orsem_url": ORSEM_MAP_URL,
     })
 
@@ -518,7 +510,9 @@ def accounts(request):
     with services.manager() as m:
         tally = m.bookings_by_owner()          # one O(n) pass, then an O(1) lookup per account
     rows = []
-    for user in get_user_model().objects.order_by("-is_staff", "username"):
+    users = DynamicArray.from_iterable(get_user_model().objects.all())
+    users = merge_sort(users, key=lambda u: (not u.is_staff, u.username.casefold()))   # admins first, then A-Z
+    for user in users:
         counts = tally.get(user.username) or (0, 0)
         rows.append({"user": user, "name": display_name(user), "confirmed": counts[0], "cancelled": counts[1],
                      "is_self": user.pk == request.user.pk})
@@ -565,30 +559,20 @@ def under_the_hood(request):
                  "load": round(m.day_index.load_factor, 2), "used": m.day_index.used_buckets(),
                  "longest": m.day_index.longest_chain(), "resizes": m.day_index.resize_count}
 
-        # Min-heap of upcoming bookings (the same one the dashboard pops from).
-        now = services.now_minutes()
-        pairs = DynamicArray()
-        for r in records:
-            if r.is_active and (r.date > today_iso or (r.date == today_iso and r.end > now)):
-                pairs.append(((r.date, r.start, r.number), r))
-        heap = MinHeap.heapify(pairs).as_array()
-        heap_cells = [{"index": i, "r": heap[i][1], "level": int(math.log2(i + 1))} for i in range(min(15, len(heap)))]
+        rooms_table = {"size": len(m.room_index), "buckets": m.room_index.capacity,
+                       "load": round(m.room_index.load_factor, 2), "longest": m.room_index.longest_chain()}
 
         start_building = request.GET.get("from") or "CTC"
         if not m.campus.has_vertex(start_building):
             start_building = m.buildings()[0]
         graph = [{"name": b, "neighbours": m.campus.neighbours(b)} for b in m.buildings()]
 
-        levels = m.rooms.levels(4)
         context = {
             "array": array,
             "table": table,
             "buckets": buckets,
             "sample_keys": sample_keys,
-            "heap_cells": heap_cells,
-            "heap_size": len(heap),
-            "tree": {"size": len(m.rooms), "height": m.rooms.height(),
-                     "ideal": math.ceil(math.log2(len(m.rooms) + 1)), "levels": levels},
+            "rooms_table": rooms_table,
             "graph": graph,
             "graph_edges": m.campus.edge_count,
             "bfs": m.campus.bfs(start_building),

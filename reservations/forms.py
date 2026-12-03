@@ -11,6 +11,8 @@ from django import forms
 from django.contrib.auth import get_user_model
 from django.contrib.auth.validators import UnicodeUsernameValidator
 
+from core.dynamic_array import DynamicArray
+from core.hash_table import HashTable
 from core.models import PURPOSES, BookingRequest
 
 
@@ -44,14 +46,21 @@ class ReservationForm(forms.Form):
         """``requester``: for students, their own name. The field is then locked."""
         super().__init__(*args, **kwargs)
         # Room dropdown grouped by building ("CTC" -> CTC 102, CTC 103, ...).
-        # `rooms` arrive A-Z from the BST and `buildings` A-Z from merge sort,
-        # so this only groups them for display.
-        groups = {building: [] for building in buildings}
+        # `rooms` and `buildings` both arrive A-Z from merge sort; a hash table
+        # collects each building's rooms.
+        groups = HashTable(32)                     # building -> DynamicArray of (code, label)
         for room in rooms:
-            groups.setdefault(room.building, []).append(
-                (room.code, f"{room.label} · {room.capacity} seats"))
-        self.fields["room"].choices = [("", "Choose a room")] + [
-            (building, options) for building, options in groups.items() if options]
+            options = groups.get(room.building)
+            if options is None:
+                options = DynamicArray()
+                groups.put(room.building, options)
+            options.append((room.code, f"{room.label} · {room.capacity} seats"))
+        choices = [("", "Choose a room")]
+        for building in buildings:
+            options = groups.get(building)
+            if options is not None:
+                choices.append((building, options.to_list()))
+        self.fields["room"].choices = choices
         self.fields["purpose"].choices = [("", "Choose a purpose")] + [(p, p) for p in PURPOSES]
         if requester is not None:
             # A disabled field ignores whatever the browser sends and keeps

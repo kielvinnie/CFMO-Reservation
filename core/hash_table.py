@@ -5,13 +5,13 @@ EagleSpace's main index uses the key "ROOM|DATE" (for example
 "CTC 102|2026-12-03"). The value is that room's bookings for that day, so the
 conflict check only has to look at k bookings instead of all n records.
 
-Collisions are handled by chaining: every bucket is a linked list of entries.
-When the table gets more than 75% full it doubles its bucket count and
-re-inserts every entry (rehashing).
+Collisions are handled by chaining: every bucket holds a chain of entries,
+and each chain is a DynamicArray (proposal data structure #1). When the table
+gets more than 75% full it doubles its bucket count and re-inserts every
+entry (rehashing).
 """
 
 from .dynamic_array import DynamicArray
-from .linked_list import LinkedList
 
 
 class _Entry:
@@ -41,7 +41,7 @@ class HashTable:
         if capacity < 1:
             raise ValueError("capacity must be at least 1")
         self._capacity = capacity
-        self._buckets = [None] * capacity   # raw block; each slot is None or a LinkedList
+        self._buckets = [None] * capacity   # raw block; each slot is None or a DynamicArray chain
         self._size = 0
         self.resize_count = 0
         self.last_probes = 0                # entries compared during the last lookup
@@ -96,7 +96,7 @@ class HashTable:
             return
         index = self._bucket_index(key)
         if self._buckets[index] is None:
-            self._buckets[index] = LinkedList()
+            self._buckets[index] = DynamicArray()
         self._buckets[index].append(_Entry(key, value))
         self._size += 1
         if self.load_factor > self.MAX_LOAD_FACTOR:
@@ -119,9 +119,14 @@ class HashTable:
         chain = self._buckets[index]
         if chain is None:
             return False
-        removed = chain.remove_first(lambda entry: entry.key == key)
-        if removed is None:
+        position = -1
+        for i in range(len(chain)):           # linear search along the chain
+            if chain[i].key == key:
+                position = i
+                break
+        if position == -1:
             return False
+        chain.remove_at(position)
         if chain.is_empty():
             self._buckets[index] = None
         self._size -= 1
@@ -139,7 +144,7 @@ class HashTable:
             for entry in chain:
                 index = self._bucket_index(entry.key)
                 if self._buckets[index] is None:
-                    self._buckets[index] = LinkedList()
+                    self._buckets[index] = DynamicArray()
                 self._buckets[index].append(entry)
                 self._size += 1
         self.resize_count += 1

@@ -52,7 +52,9 @@ class ConflictTests(unittest.TestCase):
         self.m.cancel(self.existing.ref)
         self.assertEqual(self.status(start="13:00", end="15:00"), "confirmed")
 
-    def test_linear_and_binary_search_always_agree(self):
+    def test_conflict_check_matches_checking_every_record(self):
+        """The hash table + linear search over k bookings must find a clash
+        exactly when a search over all n records does."""
         rng = random.Random(30)
         m = small_campus(enforce_lead_time=False)
         for _ in range(1000):
@@ -63,7 +65,19 @@ class ConflictTests(unittest.TestCase):
             start = rng.randrange(450, 1230, 30)
             end = min(1260, start + rng.choice([30, 60, 90]))
             check = m.check_conflict("CTC 102", DAY, start, end)
-            self.assertIs(check.conflict, check.binary_conflict)
+            everywhere = [r for r in m.records if r.is_active and r.room == "CTC 102" and r.date == DAY
+                          and r.start < end and start < r.end]
+            self.assertEqual(check.conflict is not None, len(everywhere) > 0)
+            self.assertLessEqual(check.linear_comparisons, check.day_size)
+
+    def test_each_day_stays_in_time_order(self):
+        m = small_campus()
+        for start, end in (("15:00", "16:00"), ("09:00", "10:00"), ("12:00", "13:00"), ("08:00", "09:00")):
+            book(m, start=start, end=end)
+        starts = [r.start for r in m.day_schedule("CTC 102", DAY)]
+        self.assertEqual(starts, [to_minutes(t) for t in ("08:00", "09:00", "12:00", "15:00")])
+        m.cancel("ES-0003")
+        self.assertEqual(len(m.day_schedule("CTC 102", DAY)), 3)
 
 
 class SuggestionTests(unittest.TestCase):
@@ -83,7 +97,8 @@ class SuggestionTests(unittest.TestCase):
         self.assertEqual(codes[0], "CTC 103")           # same building, 0 hops
         self.assertNotIn("SOM 104", codes)              # only holds 22
         self.assertNotIn("SOM 111", codes)              # special hall: 40 < two-thirds of 98
-        self.assertEqual([s.hops for s in result.alternatives], sorted(s.hops for s in result.alternatives))
+        hops = [s.hops for s in result.alternatives]
+        self.assertTrue(all(hops[i] <= hops[i + 1] for i in range(len(hops) - 1)))   # nearest first
 
     def test_no_alternatives_when_everything_is_booked(self):
         m = small_campus()
@@ -195,7 +210,7 @@ class SearchSortAndHeapTests(unittest.TestCase):
         by_size = [r.participants for r in self.m.sort(results, "participants")]
         self.assertEqual(by_size, [40, 25, 10])
 
-    def test_upcoming_uses_heap_order_and_skips_past_and_cancelled(self):
+    def test_upcoming_is_in_time_order_and_skips_past_and_cancelled(self):
         self.m.cancel("ES-0001")
         upcoming = self.m.upcoming("2026-11-25", now_minutes=to_minutes("10:00"))
         self.assertEqual([r.ref for r in upcoming], ["ES-0002"])   # ES-0003 already ended at 9:00
@@ -266,42 +281,21 @@ class StorageTests(unittest.TestCase):
         self.assertEqual(loaded.get("ES-0001").owner, "ana")
         self.assertEqual(loaded.get("ES-0002").owner, "")
 
-    def test_campus_map_buildings_and_route(self):
+    def test_campus_map_buildings(self):
         m, _ = storage.build_manager(self.folder)
         self.assertEqual(m.building("CTC").name, "PLDT-CTC Building")
         self.assertEqual(m.building("Unknown").name, "Unknown")          # falls back to the code
         for code in m.buildings():                                        # every building has a place
             self.assertIsNotNone(m.places.get(code), code)
-        route, metres = m.route("CTC", "Faber Hall")
-        self.assertEqual(route[0], "CTC")
-        self.assertEqual(route[len(route) - 1], "Faber Hall")
-        self.assertEqual(m.metrics.route[2], len(route))
-        self.assertGreater(metres, 0)
 
-    def test_every_route_on_campus_makes_sense(self):
-        """With the real data: every pair is connected, and no route is a long detour.
-
-        The route can't be shorter than the straight line from start to goal,
-        and it should never be more than 1.6 times that line.
-        """
-        import math
+    def test_every_building_is_reachable_by_bfs(self):
+        """With the real data, BFS from any building reaches every other one,
+        so "free rooms nearby" can always look across the whole campus."""
         m, _ = storage.build_manager(self.folder)
-
-        def straight(a, b):
-            pa, pb = m.building(a), m.building(b)
-            x = math.radians(pb.lng - pa.lng) * math.cos(math.radians((pa.lat + pb.lat) / 2))
-            return 6371000 * math.hypot(x, math.radians(pb.lat - pa.lat))
-
-        codes = m.buildings()
-        for a in codes:
-            for b in codes:
-                if a == b:
-                    continue
-                route, metres = m.route(a, b)
-                with self.subTest(start=a, goal=b):
-                    self.assertGreater(len(route), 1)
-                    self.assertGreaterEqual(metres + 2, straight(a, b))
-                    self.assertLessEqual(metres, 1.6 * straight(a, b) + 40)
+        total = m.campus.vertex_count
+        for code in m.buildings():
+            with self.subTest(start=code):
+                self.assertEqual(len(m.campus.bfs(code)), total)
 
     def test_older_files_still_load(self):
         # Version 1 files had no owners and could hold waitlists; both are handled.

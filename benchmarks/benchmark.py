@@ -2,19 +2,18 @@
 Benchmarks for the complexity-analysis section of the report.
 
 Run from the project folder:
-    python benchmarks/benchmark.py            (about a minute)
+    python benchmarks/benchmark.py            (about half a minute)
     python benchmarks/benchmark.py --quick    (a few seconds, smaller sizes)
 
-It measures three things and prints Markdown tables you can paste into the
-report. Results are also saved to benchmarks/results.csv. If matplotlib is
-installed (pip install matplotlib), charts are saved as PNG files too.
+It measures the four structures and algorithms from the proposal and prints
+Markdown tables you can paste into the report. Results are also saved to
+benchmarks/results.csv. If matplotlib is installed (pip install matplotlib),
+charts are saved as PNG files too.
 
-  1. Sorting: bubble, selection and insertion sort (O(n^2)) against merge sort
-     and quicksort (O(n log n)), timed and with comparisons counted.
-  2. Conflict check: linear search (O(k)) against binary search (O(log k))
-     over one room's sorted day.
-  3. Finding a room's day: the hash table lookup (O(1) average) against a
-     linear scan of every record (O(n)).
+  1. Merge sort: time and comparisons as n grows, against n log2 n.
+  2. Dynamic array: how many elements the doublings copy per append (amortised O(1)).
+  3. Conflict check: the hash table lookup of one room's day plus a linear
+     search over its k bookings, against a linear search of all n records.
 
 Times depend on the computer; comparison counts do not.
 """
@@ -33,8 +32,8 @@ sys.path.insert(0, os.path.dirname(HERE))          # so "import core" works
 from core.counter import OpCounter                 # noqa: E402
 from core.dynamic_array import DynamicArray        # noqa: E402
 from core.hash_table import HashTable              # noqa: E402
-from core.searching import linear_search, linear_search_first, lower_bound  # noqa: E402
-from core.sorting import bubble_sort, insertion_sort, merge_sort, quick_sort, selection_sort  # noqa: E402
+from core.searching import linear_search           # noqa: E402
+from core.sorting import merge_sort                 # noqa: E402
 
 RNG = random.Random(30)
 
@@ -67,51 +66,35 @@ def table(title, headers, rows):
 
 
 def bench_sorting(quick):
-    slow_sizes = (100, 250, 500) if quick else (100, 250, 500, 1000, 2000)
-    fast_sizes = slow_sizes + ((2000, 5000) if quick else (5000, 10000, 20000))
-    algorithms = (("Bubble sort", bubble_sort, slow_sizes), ("Selection sort", selection_sort, slow_sizes),
-                  ("Insertion sort", insertion_sort, slow_sizes), ("Merge sort", merge_sort, fast_sizes),
-                  ("Quicksort", quick_sort, fast_sizes))
-    data = {n: random_bookings(n) for n in sorted(set(fast_sizes))}
+    sizes = (100, 500, 1000, 5000) if quick else (100, 500, 1000, 5000, 10000, 20000, 50000)
     rows, results = [], []
-    for name, sort, sizes in algorithms:
-        for n in sizes:
-            repeat = 1 if n >= 1000 and sort in (bubble_sort, selection_sort, insertion_sort) else 3
-            ms, comparisons = timed(sort, data[n], repeat=repeat)
-            rows.append((name, n, f"{ms:,.1f}", f"{comparisons:,}", f"{comparisons / (n * math.log2(n)):.2f}",
-                         f"{comparisons / (n * n):.3f}"))
-            results.append(("sorting", name, n, round(ms, 2), comparisons))
-    table("Sorting n bookings by date and time", ("Algorithm", "n", "Time (ms)", "Comparisons",
-                                                   "Comparisons / (n log2 n)", "Comparisons / n²"), rows)
-    print("\nThe n log n algorithms keep a steady comparisons/(n log2 n) ratio; the n² ones keep a steady "
-          "comparisons/n² ratio instead.")
+    for n in sizes:
+        ms, comparisons = timed(merge_sort, random_bookings(n))
+        rows.append((f"{n:,}", f"{ms:,.1f}", f"{comparisons:,}", f"{n * math.log2(n):,.0f}",
+                     f"{comparisons / (n * math.log2(n)):.2f}"))
+        results.append(("sorting", "merge sort", n, round(ms, 2), comparisons))
+    table("Merge sort: n bookings by date and time", ("n", "Time (ms)", "Comparisons", "n log2 n",
+                                                     "Comparisons / (n log2 n)"), rows)
+    print("\nThe ratio stays roughly constant (just under 1) as n grows, which is what O(n log n) predicts.")
     return results
 
 
-def bench_conflict(quick):
-    sizes = (8, 64, 512, 4096) if quick else (8, 64, 512, 4096, 32768)
+def bench_array(quick):
+    sizes = (10, 100, 1000, 10000) if quick else (10, 100, 1000, 10000, 100000, 1000000)
     rows, results = [], []
-    for k in sizes:
-        # k back-to-back 30-minute bookings, already in time order.
-        day = DynamicArray.from_iterable((30 * i, 30 * i + 30) for i in range(k))
-        linear_counts, binary_counts = [], []
-        for _ in range(200):
-            start = RNG.randrange(0, 30 * k)
-            end = start + 30
-            linear = OpCounter()
-            linear_search_first(day, lambda b: start < b[1] and end > b[0], linear)
-            binary = OpCounter()
-            lower_bound(len(day), lambda i: day[i][1] > start, binary)
-            linear_counts.append(linear.count)
-            binary_counts.append(binary.count)
-        lin, bin_ = statistics.mean(linear_counts), statistics.mean(binary_counts)
-        rows.append((k, f"{lin:,.1f}", f"{bin_:.1f}", f"{math.log2(k):.1f}"))
-        results.append(("conflict", "linear search", k, "", round(lin, 1)))
-        results.append(("conflict", "binary search", k, "", round(bin_, 1)))
-    table("Conflict check over one room's day of k bookings (average of 200 random requests)",
-          ("k", "Linear search checks", "Binary search checks", "log2 k"), rows)
-    print("\nA real room holds at most 27 half-hour bookings a day (7:30 AM to 9:00 PM), so k stays small; "
-          "larger k shows the growth rates.")
+    for n in sizes:
+        array = DynamicArray()                  # starts with room for 4
+        start = time.perf_counter()
+        for i in range(n):
+            array.append(i)
+        ms = (time.perf_counter() - start) * 1000
+        copies = 4 * (2 ** array.resize_count - 1)   # each doubling copies the old capacity
+        rows.append((f"{n:,}", array.resize_count, f"{array.capacity:,}", f"{copies:,}", f"{copies / n:.2f}",
+                     f"{1000 * ms / n:.3f}"))
+        results.append(("append", "dynamic array", n, round(ms, 2), copies))
+    table("Dynamic array: appending n records", ("n", "Doublings", "Final capacity", "Elements copied",
+                                                 "Copies per append", "Time per append (µs)"), rows)
+    print("\nCopies per append never reaches 2, however large n gets: appending is O(1) amortised.")
     return results
 
 
@@ -139,7 +122,7 @@ def bench_lookup(quick):
             k_values.append(len(day))
             counter = OpCounter()
             t0 = time.perf_counter()
-            linear_search(records, lambda r: r[2] == room and r[0] == date, counter)
+            linear_search(records, lambda r: r[2] == room and r[0] == date, counter)   # without the hash table
             scan_ms.append((time.perf_counter() - t0) * 1000)
             scan_checks.append(counter.count)
         rows.append((f"{n:,}", f"{statistics.mean(probes):.2f}", f"{statistics.mean(k_values):.1f}",
@@ -147,7 +130,7 @@ def bench_lookup(quick):
                      f"{statistics.mean(scan_ms):.2f}", round(index.load_factor, 2)))
         results.append(("lookup", "hash table", n, round(statistics.mean(hash_ms), 4), statistics.mean(probes)))
         results.append(("lookup", "linear scan", n, round(statistics.mean(scan_ms), 3), statistics.mean(scan_checks)))
-    table("Finding one room's bookings for one day among n records",
+    table("Conflict check: finding one room's bookings for one day among n records",
           ("n", "Hash: keys compared", "Bookings found (k)", "Hash time (ms)", "Scan: records checked",
            "Scan time (ms)", "Load factor"), rows)
     return results
@@ -170,38 +153,37 @@ def charts(results):
     except ImportError:
         print("matplotlib is not installed, so no charts were drawn (pip install matplotlib).")
         return
+    points = [(n, ms) for kind, _, n, ms, _ in results if kind == "sorting"]
     fig, ax = plt.subplots(figsize=(7, 4.5))
-    for name in ("Bubble sort", "Selection sort", "Insertion sort", "Merge sort", "Quicksort"):
-        points = [(n, ms) for kind, algo, n, ms, _ in results if kind == "sorting" and algo == name]
-        ax.plot([p[0] for p in points], [p[1] for p in points], marker="o", label=name)
+    ax.plot([p[0] for p in points], [p[1] for p in points], marker="o", label="Merge sort")
     ax.set_xlabel("Number of bookings (n)")
     ax.set_ylabel("Time (ms)")
-    ax.set_title("Sorting time grows as n² for the simple sorts, n log n for merge and quick")
+    ax.set_title("Merge sort time grows as n log n")
     ax.legend()
     ax.grid(alpha=.3)
     fig.tight_layout()
     fig.savefig(os.path.join(HERE, "sorting.png"), dpi=150)
 
     fig, ax = plt.subplots(figsize=(7, 4.5))
-    for name in ("linear search", "binary search"):
-        points = [(k, c) for kind, algo, k, _, c in results if kind == "conflict" and algo == name]
-        ax.plot([p[0] for p in points], [p[1] for p in points], marker="o", label=name)
-    ax.set_xscale("log", base=2)
-    ax.set_yscale("log", base=2)
-    ax.set_xlabel("Bookings in the room that day (k)")
-    ax.set_ylabel("Checks per conflict test")
-    ax.set_title("Linear search grows with k; binary search with log k")
+    for name, label in (("hash table", "Hash table lookup"), ("linear scan", "Linear search of every record")):
+        points = [(n, ms) for kind, algo, n, ms, _ in results if kind == "lookup" and algo == name]
+        ax.plot([p[0] for p in points], [p[1] for p in points], marker="o", label=label)
+    ax.set_xscale("log")
+    ax.set_yscale("log")
+    ax.set_xlabel("Reservations stored (n)")
+    ax.set_ylabel("Time (ms)")
+    ax.set_title("Finding a room's day: O(1) hash lookup against an O(n) scan")
     ax.legend()
     ax.grid(alpha=.3)
     fig.tight_layout()
-    fig.savefig(os.path.join(HERE, "conflict_check.png"), dpi=150)
-    print("Saved sorting.png and conflict_check.png")
+    fig.savefig(os.path.join(HERE, "lookup.png"), dpi=150)
+    print("Saved sorting.png and lookup.png")
 
 
 def main():
     quick = "--quick" in sys.argv
     print("EagleSpace benchmarks" + (" (quick)" if quick else ""))
-    results = bench_sorting(quick) + bench_conflict(quick) + bench_lookup(quick)
+    results = bench_sorting(quick) + bench_array(quick) + bench_lookup(quick)
     save(results)
     charts(results)
 

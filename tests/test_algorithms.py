@@ -6,44 +6,68 @@ import unittest
 
 from core.counter import OpCounter
 from core.dynamic_array import DynamicArray
-from core.searching import binary_search, linear_search, linear_search_first, lower_bound
-from core.sorting import bubble_sort, insert_sorted, insertion_sort, merge_sort, quick_sort, selection_sort
+from core.hash_table import HashTable
+from core.searching import linear_search, linear_search_first
+from core.sorting import merge_sort
 from core.timeutil import clock, overlaps, span, to_minutes
-
-SORTS = (merge_sort, quick_sort, insertion_sort, bubble_sort, selection_sort)
 
 
 def arr(values):
     return DynamicArray.from_iterable(values)
 
 
+def in_order(values):
+    """True if every item is no bigger than the one after it."""
+    for i in range(len(values) - 1):
+        if values[i] > values[i + 1]:
+            return False
+    return True
+
+
+def tally(values):
+    """How many times each value appears (to check nothing was lost or added)."""
+    counts = HashTable()
+    for value in values:
+        counts.put(str(value), counts.get(str(value), 0) + 1)
+    return counts
+
+
 class SortingTests(unittest.TestCase):
     CASES = {
-        "empty": [],
-        "one item": [7],
-        "already sorted": [1, 2, 3, 4, 5],
-        "reversed": [5, 4, 3, 2, 1],
-        "duplicates": [3, 1, 3, 2, 1, 3],
+        # input -> expected output
+        "empty": ([], []),
+        "one item": ([7], [7]),
+        "already sorted": ([1, 2, 3, 4, 5], [1, 2, 3, 4, 5]),
+        "reversed": ([5, 4, 3, 2, 1], [1, 2, 3, 4, 5]),
+        "duplicates": ([3, 1, 3, 2, 1, 3], [1, 1, 2, 3, 3, 3]),
     }
 
-    def test_every_sort_handles_edge_cases(self):
-        for sort in SORTS:
-            for name, values in self.CASES.items():
-                with self.subTest(sort=sort.__name__, case=name):
-                    self.assertEqual(sort(arr(values)).to_list(), sorted(values))
+    def test_merge_sort_handles_edge_cases(self):
+        for name, (values, expected) in self.CASES.items():
+            with self.subTest(case=name):
+                self.assertEqual(merge_sort(arr(values)).to_list(), expected)
 
-    def test_every_sort_matches_random_data(self):
+    def test_merge_sort_on_random_data(self):
         rng = random.Random(30)
-        for sort in SORTS:
-            values = [rng.randint(0, 50) for _ in range(300)]
-            with self.subTest(sort=sort.__name__):
-                self.assertEqual(sort(arr(values)).to_list(), sorted(values))
+        for size in (2, 3, 17, 300):
+            values = [rng.randint(0, 50) for _ in range(size)]
+            result = merge_sort(arr(values)).to_list()
+            with self.subTest(size=size):
+                self.assertTrue(in_order(result))
+                self.assertEqual(len(result), size)
+                before, after = tally(values), tally(result)
+                for value in values:
+                    self.assertEqual(before.get(str(value)), after.get(str(value)))
 
-    def test_sorts_leave_input_unchanged(self):
+    def test_merge_sort_with_a_key_and_descending_order(self):
+        values = [("b", 3), ("a", 10), ("c", 1)]
+        result = merge_sort(arr(values), key=lambda pair: -pair[1]).to_list()
+        self.assertEqual(result, [("a", 10), ("b", 3), ("c", 1)])
+
+    def test_merge_sort_leaves_input_unchanged(self):
         values = [3, 1, 2]
         data = arr(values)
-        for sort in SORTS:
-            sort(data)
+        merge_sort(data)
         self.assertEqual(data.to_list(), values)
 
     def test_merge_sort_is_stable(self):
@@ -57,18 +81,6 @@ class SortingTests(unittest.TestCase):
         counter = OpCounter()
         merge_sort(arr(random.Random(2).sample(range(10 * n), n)), counter=counter)
         self.assertLessEqual(counter.count, n * math.log2(n))
-
-    def test_insert_sorted_places_item_and_returns_index(self):
-        data = arr([1, 3, 5])
-        self.assertEqual(insert_sorted(data, 4), 2)
-        self.assertEqual(insert_sorted(data, 0), 0)
-        self.assertEqual(insert_sorted(data, 9), 5)
-        self.assertEqual(data.to_list(), [0, 1, 3, 4, 5, 9])
-
-    def test_insert_sorted_is_stable_for_equal_keys(self):
-        data = arr([(1, "a"), (2, "b")])
-        insert_sorted(data, (1, "c"), key=lambda p: p[0])
-        self.assertEqual(data.to_list(), [(1, "a"), (1, "c"), (2, "b")])
 
 
 class SearchingTests(unittest.TestCase):
@@ -84,23 +96,6 @@ class SearchingTests(unittest.TestCase):
         self.assertEqual(linear_search_first(arr([1, 8, 9]), lambda v: v > 5, counter), 8)
         self.assertEqual(counter.count, 2)
         self.assertIsNone(linear_search_first(arr([]), lambda v: True))
-
-    def test_binary_search(self):
-        data = arr([2, 4, 6, 8, 10, 12])
-        self.assertEqual(binary_search(data, 2), 0)
-        self.assertEqual(binary_search(data, 12), 5)
-        self.assertEqual(binary_search(data, 8), 3)
-        self.assertEqual(binary_search(data, 7), -1)
-        self.assertEqual(binary_search(arr([]), 1), -1)
-
-    def test_lower_bound(self):
-        data = [1, 3, 3, 5, 9]
-        self.assertEqual(lower_bound(len(data), lambda i: data[i] >= 3), 1)
-        self.assertEqual(lower_bound(len(data), lambda i: data[i] >= 0), 0)
-        self.assertEqual(lower_bound(len(data), lambda i: data[i] >= 10), 5)
-        counter = OpCounter()
-        lower_bound(1024, lambda i: i >= 700, counter)
-        self.assertLessEqual(counter.count, 11)              # about log2(1024)
 
 
 class TimeTests(unittest.TestCase):

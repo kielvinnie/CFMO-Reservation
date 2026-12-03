@@ -8,7 +8,7 @@ web form can show each message beside the field that caused it.
 Rules checked here (the overlap check lives in the manager):
   1. Every required field is filled in (incomplete forms are not accepted).
      Only the event title is optional.
-  2. The room exists in the directory (BST search).
+  2. The room exists in the directory (hash table lookup).
   3. The end time is after the start time, on the same day.
   4. The booking falls between 7:30 a.m. and 9:00 p.m.
   5. Times are on 30-minute steps.
