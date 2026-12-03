@@ -71,9 +71,7 @@ class EagleSpaceTestCase(TestCase):
             return json.load(handle)["reservations"]
 
 
-# ---------------------------------------------------------------------------
 # Signing in and out
-# ---------------------------------------------------------------------------
 class SignInTests(EagleSpaceTestCase):
     def test_every_page_needs_a_sign_in(self):
         for name, kwargs in (("dashboard", {}), ("rooms", {}), ("book", {}), ("search", {}),
@@ -126,9 +124,7 @@ class SignInTests(EagleSpaceTestCase):
         self.assertIsNone(middleware.process_exception(request, ValueError("something else")))
 
 
-# ---------------------------------------------------------------------------
 # Admin screens
-# ---------------------------------------------------------------------------
 class AdminScreenTests(EagleSpaceTestCase):
     def setUp(self):
         super().setUp()
@@ -242,9 +238,7 @@ class AdminScreenTests(EagleSpaceTestCase):
         self.assertContains(response, "wasn")       # "That date wasn't valid..."
 
 
-# ---------------------------------------------------------------------------
 # Every link and button
-# ---------------------------------------------------------------------------
 class LinkCheckTests(EagleSpaceTestCase):
     """Follow every link and every search/filter form on every page, as both
     roles, and check that each one opens without an error."""
@@ -292,9 +286,7 @@ class LinkCheckTests(EagleSpaceTestCase):
         self.assertNotIn("/accounts/", pages)
 
 
-# ---------------------------------------------------------------------------
 # Student screens
-# ---------------------------------------------------------------------------
 class StudentScreenTests(EagleSpaceTestCase):
     def setUp(self):
         super().setUp()
@@ -373,9 +365,7 @@ class StudentScreenTests(EagleSpaceTestCase):
             self.assertFalse(m.get(mine.ref).is_active)
 
 
-# ---------------------------------------------------------------------------
 # The clash story across both roles
-# ---------------------------------------------------------------------------
 class ClashStoryTests(EagleSpaceTestCase):
     def test_clash_then_admin_cancels_then_student_books(self):
         # andrew asks for 2:00-3:00 PM, which clashes with the 1:30-2:30 booking.
@@ -399,10 +389,7 @@ class ClashStoryTests(EagleSpaceTestCase):
         self.assertContains(self.client.get(reverse("dashboard")), "2:00–3:00 PM")
 
 
-
-# ---------------------------------------------------------------------------
 # Campus map and help (both roles)
-# ---------------------------------------------------------------------------
 class MapAndHelpTests(EagleSpaceTestCase):
     def test_map_loads_for_both_roles(self):
         for sign_in in (self.as_admin, self.as_student):
@@ -440,9 +427,7 @@ class MapAndHelpTests(EagleSpaceTestCase):
         self.assertContains(page, "Monday, November 23")              # earliest bookable day
 
 
-# ---------------------------------------------------------------------------
 # Accounts page
-# ---------------------------------------------------------------------------
 class AccountTests(EagleSpaceTestCase):
     def setUp(self):
         super().setUp()

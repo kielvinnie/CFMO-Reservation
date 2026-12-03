@@ -61,9 +61,7 @@ class ReservationError(Exception):
     """Raised when a command cannot be carried out (e.g. cancelling twice)."""
 
 
-# ---------------------------------------------------------------------------
 # Small result objects returned to the web layer
-# ---------------------------------------------------------------------------
 class ConflictCheck:
     """What the conflict check found, with the work each algorithm did."""
 
@@ -118,9 +116,7 @@ class Metrics:
         self.upcoming = None        # (bookings still to come, comparisons to sort them)
 
 
-# ---------------------------------------------------------------------------
 # The manager
-# ---------------------------------------------------------------------------
 class ReservationManager:
     """Owns the data structures and runs every algorithm EagleSpace uses."""
 
@@ -169,7 +165,7 @@ class ReservationManager:
         self.places = HashTable(32)              # building code -> Building (name, map position)
         self.metrics = Metrics()
 
-    # ================================================================ helpers
+    # Helpers
     @staticmethod
     def day_key(room_code, date):
         return f"{room_code}|{date}"
@@ -198,7 +194,7 @@ class ReservationManager:
             return None
         return self.records[number - 1]
 
-    # ================================================================== rooms
+    # Rooms
     def find_room(self, code, record=True):
         """Hash table lookup of a room by code. O(1) on average."""
         room = self.room_index.get(normalize_key(code))
@@ -220,7 +216,7 @@ class ReservationManager:
         """Building names A-Z (merge sort over the graph's vertices)."""
         return merge_sort(self.campus.vertices())
 
-    # ============================================================= day index
+    # Day index
     def _day_positions(self, room_code, date):
         return self.day_index.get(self.day_key(room_code, date))
 
@@ -259,7 +255,7 @@ class ReservationManager:
                 schedule.append(self.records[p])
         return schedule
 
-    # ========================================================== conflict check
+    # Conflict check
     def check_conflict(self, room_code, date, start, end, record=True):
         """Find a booking that overlaps [start, end) in this room on this day.
 
@@ -390,7 +386,7 @@ class ReservationManager:
                         return suggestions
         return suggestions
 
-    # ======================================================= search and sort
+    # Search and sort
     def search(self, room="", date="", requester="", status="", owner=None):
         """Linear search over every record for the given criteria. O(n).
 
@@ -496,12 +492,12 @@ class ReservationManager:
             counts[0 if r.is_active else 1] += 1
         return tally
 
-    # ============================================================ campus map
+    # Campus map
     def building(self, code):
         """The Building for ``code`` (falls back to the bare code). O(1) average."""
         return self.places.get(code) or Building(code)
 
-    # =============================================================== commands
+    # Commands
     def _validate(self, request, today):
         room = self.find_room(request.room) if request.room else None
         return room, validate_request(
@@ -558,7 +554,7 @@ class ReservationManager:
         self._index_remove(position)
         return record
 
-    # ======================================================== loading/saving
+    # Loading/saving
     def import_reservation(self, record):
         """Load a stored record as-is (used when reading the JSON file)."""
         record.number = len(self.records) + 1

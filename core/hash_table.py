@@ -48,7 +48,7 @@ class HashTable:
         self.resize_count = 0
         self.last_probes = 0                # entries compared during the last lookup
 
-    # ------------------------------------------------------------ hashing
+    # Hashing
     @staticmethod
     def hash_string(text, bucket_count):
         """Polynomial rolling hash: h = h * 31 + code(ch), kept to 32 bits.
@@ -65,7 +65,7 @@ class HashTable:
     def _bucket_index(self, key):
         return self.hash_string(str(key), self._capacity)
 
-    # ----------------------------------------------------------- basics
+    # Basics
     def __len__(self):
         return self._size
 
@@ -151,7 +151,7 @@ class HashTable:
                 node = following
         self.resize_count += 1
 
-    # --------------------------------------------------------- iteration
+    # Iteration
     def items(self):
         """Yield (key, value) pairs, bucket by bucket along each chain. O(n + m)."""
         for node in self._buckets:
@@ -167,7 +167,7 @@ class HashTable:
         for _, value in self.items():
             yield value
 
-    # ------------------------------------------------------ diagnostics
+    # Diagnostics
     def bucket_lengths(self):
         """Return a DynamicArray with the chain length of every bucket. O(n + m)."""
         lengths = DynamicArray(self._capacity)

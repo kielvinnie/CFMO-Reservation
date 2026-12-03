@@ -21,9 +21,7 @@ def _identity(item):
     return item
 
 
-# ---------------------------------------------------------------------------
 # Merge sort
-# ---------------------------------------------------------------------------
 def merge_sort(array, key=_identity, counter=None):
     """Return a sorted copy of ``array`` using merge sort (recursive).
 

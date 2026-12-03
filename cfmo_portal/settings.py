@@ -150,9 +150,7 @@ MAILERS = {
 }
 
 
-# ---------------------------------------------------------------------------
 # EagleSpace settings
-# ---------------------------------------------------------------------------
 
 # Folder with rooms.json, buildings.json, holidays.json and reservations.json.
 EAGLESPACE_DATA_DIR = BASE_DIR / 'data'

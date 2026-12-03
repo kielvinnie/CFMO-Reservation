@@ -42,9 +42,7 @@ from .permissions import admin_required, can_see, display_name, forbidden, is_ad
 DURATIONS = ((30, "30 min"), (60, "1 hour"), (90, "1.5 hours"), (120, "2 hours"), (180, "3 hours"), (240, "4 hours"))
 
 
-# ---------------------------------------------------------------------------
-# helpers
-# ---------------------------------------------------------------------------
+# Helpers
 def _not_found(request, title, message):
     return render(request, "reservations/not_found.html", {"title": title, "message": message}, status=404)
 
@@ -99,9 +97,7 @@ def _locked_requester(user):
     return None if is_admin(user) else display_name(user)
 
 
-# ---------------------------------------------------------------------------
 # 0. Signing in and out
-# ---------------------------------------------------------------------------
 class SignInView(LoginView):
     """Django's login view (it checks the hashed password) with EagleSpace's page."""
 
@@ -127,9 +123,7 @@ def sign_out(request):
     return redirect("login")
 
 
-# ---------------------------------------------------------------------------
 # 1. Dashboard (one for admins, one for students)
-# ---------------------------------------------------------------------------
 @login_required
 def dashboard(request):
     if is_admin(request.user):
@@ -174,9 +168,7 @@ def _student_dashboard(request):
     return render(request, "reservations/dashboard_student.html", context)
 
 
-# ---------------------------------------------------------------------------
 # 2. Room directory
-# ---------------------------------------------------------------------------
 @login_required
 def room_directory(request):
     building = request.GET.get("building", "")
@@ -207,9 +199,7 @@ def room_directory(request):
     return render(request, "reservations/rooms.html", context)
 
 
-# ---------------------------------------------------------------------------
 # 3. Room schedule (one room, one day)
-# ---------------------------------------------------------------------------
 @login_required
 def room_schedule(request, code):
     today = services.today()
@@ -278,9 +268,7 @@ def room_schedule(request, code):
     return render(request, "reservations/room_schedule.html", context)
 
 
-# ---------------------------------------------------------------------------
 # 4 + 5. New reservation and its result
-# ---------------------------------------------------------------------------
 @login_required
 def book(request):
     today = services.today()
@@ -340,9 +328,7 @@ def _render_conflict(request, m, result):
     return render(request, "reservations/booking_conflict.html", context, status=409)
 
 
-# ---------------------------------------------------------------------------
 # 6. Search and sort (admins: everyone's; students: their own)
-# ---------------------------------------------------------------------------
 @login_required
 def search(request):
     admin = is_admin(request.user)
@@ -382,9 +368,7 @@ def search(request):
     return render(request, "reservations/search.html", context)
 
 
-# ---------------------------------------------------------------------------
 # 7. Reservation details and cancel
-# ---------------------------------------------------------------------------
 @login_required
 def reservation_detail(request, ref):
     with services.manager() as m:
@@ -429,9 +413,7 @@ def cancel(request, ref):
     return redirect("reservation_detail", ref=record.ref)
 
 
-# ---------------------------------------------------------------------------
 # 7b. Campus map (everyone)
-# ---------------------------------------------------------------------------
 ORSEM_MAP_URL = "https://www.admuorsem.com/map"
 CAMPUS_CENTER = "14.6393,121.0776"            # middle of the Loyola Heights campus
 
@@ -499,9 +481,7 @@ def campus_map(request):
     })
 
 
-# ---------------------------------------------------------------------------
 # 7c. Help (everyone)
-# ---------------------------------------------------------------------------
 @login_required
 def help_page(request):
     with services.manager() as m:
@@ -509,9 +489,7 @@ def help_page(request):
     return render(request, "reservations/help.html", {"earliest": earliest})
 
 
-# ---------------------------------------------------------------------------
 # 8. Accounts (admins only)
-# ---------------------------------------------------------------------------
 @admin_required
 def accounts(request):
     if request.method == "POST":
@@ -552,9 +530,7 @@ def delete_account(request, username):
     return redirect("accounts")
 
 
-# ---------------------------------------------------------------------------
 # 9. Under the Hood (admins only)
-# ---------------------------------------------------------------------------
 @admin_required
 def under_the_hood(request):
     today_iso = services.today().isoformat()
@@ -601,9 +577,7 @@ def under_the_hood(request):
     return render(request, "reservations/under_the_hood.html", context)
 
 
-# ---------------------------------------------------------------------------
 # 10. Error pages (used when DEBUG = False)
-# ---------------------------------------------------------------------------
 def page_not_found(request, exception=None):
     return render(request, "reservations/not_found.html",
                   {"title": "Page not found", "message": "That page doesn't exist."}, status=404)

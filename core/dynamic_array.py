@@ -32,7 +32,7 @@ class DynamicArray:
         self._block = [None] * capacity   # raw fixed-size storage
         self.resize_count = 0             # how many times we had to grow
 
-    # ------------------------------------------------------------------ basics
+    # Basics
     def __len__(self):
         return self._size
 
@@ -65,7 +65,7 @@ class DynamicArray:
     def __setitem__(self, index, value):
         self.set(index, value)
 
-    # ------------------------------------------------------------ growing
+    # Growing
     def _resize(self, new_capacity):
         """Copy every element into a new block of ``new_capacity`` slots. O(n)."""
         new_block = [None] * new_capacity
@@ -124,7 +124,7 @@ class DynamicArray:
             self._block[i] = None
         self._size = 0
 
-    # ---------------------------------------------------------- iteration
+    # Iteration
     def __iter__(self):
         for i in range(self._size):
             yield self._block[i]

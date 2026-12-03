@@ -102,7 +102,7 @@ def validate_request(request, room, today, holidays=None, *,
     """
     problems = DynamicArray()
 
-    # 1. Required fields --------------------------------------------------
+    # 1. Required fields
     for field in REQUIRED_FIELDS:
         value = getattr(request, field)
         if value is None or value == "":
@@ -110,12 +110,12 @@ def validate_request(request, room, today, holidays=None, *,
     if len(problems):
         return problems          # later rules need these values
 
-    # 2. Room exists --------------------------------------------------------
+    # 2. Room exists
     if room is None:
         problems.append(RuleViolation("room", f"There is no room called “{request.room}” in the directory."))
         return problems
 
-    # 3-5. Times ----------------------------------------------------------
+    # 3-5. Times
     if request.end <= request.start:
         problems.append(RuleViolation("end", "End time must be after the start time."))
     if request.start < OPENING or request.end > CLOSING:
@@ -124,14 +124,14 @@ def validate_request(request, room, today, holidays=None, *,
     if request.start % SLOT or request.end % SLOT:
         problems.append(RuleViolation("start", "Use 30-minute steps, such as 1:00 or 1:30."))
 
-    # 6. Participants -----------------------------------------------------
+    # 6. Participants
     if request.participants < 1:
         problems.append(RuleViolation("participants", "There must be at least 1 participant."))
     elif request.participants > room.capacity:
         problems.append(RuleViolation(
             "participants", f"{room.code} holds {room.capacity} people; you entered {request.participants}."))
 
-    # 7. Lead time ----------------------------------------------------------
+    # 7. Lead time
     day = parse_date(request.date)
     if enforce_lead_time:
         if day <= today:
@@ -152,7 +152,7 @@ def validate_request(request, room, today, holidays=None, *,
         problems.append(RuleViolation(
             "date", f"{nice_date(day)} is {closed}. Rooms can't be booked on Sundays or holidays."))
 
-    # 8. Co-curricular hour -----------------------------------------------
+    # 8. Co-curricular hour
     if (request.purpose == "Class" and day.weekday() in CO_CURRICULAR_DAYS
             and overlaps(request.start, request.end, CO_CURRICULAR_START, CO_CURRICULAR_END)):
         problems.append(RuleViolation(
@@ -160,7 +160,7 @@ def validate_request(request, room, today, holidays=None, *,
             "Classes can't be held on Tuesdays and Fridays from 5:00 to 6:30 PM "
             "(the co-curricular hour)."))
 
-    # 9. Special halls ----------------------------------------------------
+    # 9. Special halls
     if enforce_special_halls and room.special:
         if request.purpose == "Class":
             problems.append(RuleViolation("purpose", f"{room.name} can't be reserved for regular classes."))
