@@ -48,7 +48,7 @@
       <div class="field field--wide">
         <label for="sort">Order by</label>
         <select class="input" id="sort" name="sort">
-          {% for key, label, algorithm in orders %}<option value="{{ key }}" {% if key == order %}selected{% endif %}>{{ label }} · {{ algorithm }}</option>{% endfor %}
+          {% for key, label, algorithm in orders %}<option value="{{ key }}" {% if key == order %}selected{% endif %}>{{ label }}</option>{% endfor %}
         </select>
       </div>
       <button class="btn" type="submit">{% icon 'search' 16 %} Search</button>
@@ -60,10 +60,7 @@
 <section class="card">
   <div class="card__head">
     <h2>{{ results|length }} reservation{{ results|length|pluralize }}</h2>
-    <span class="muted" style="font-size: 13px">
-      Linear search checked all {{ search_info.1 }} record{{ search_info.1|pluralize }}{% if not is_admin %} for yours{% endif %} ·
-      {{ sort_info.0 }} by {{ sort_info.1|lower }}: {{ sort_info.2 }} comparison{{ sort_info.2|pluralize }}
-    </span>
+    <span class="muted" style="font-size: 13px">Sorted by {{ sort_info.1|lower }}</span>
   </div>
   <div class="card__body" style="padding: 14px 0 0">
     <div class="table-wrap">

@@ -1,7 +1,7 @@
 """
 LIFO stack for undo history.
 
-Every booking, cancellation and waitlist join pushes an "action" onto the
+Every booking and cancellation pushes an "action" onto the
 stack. Undo pops the most recent one and reverses it, so actions are always
 undone newest first.
 """

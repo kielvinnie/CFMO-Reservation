@@ -1,4 +1,4 @@
-"""Tests for the ReservationManager: conflicts, rules, waitlists, undo and storage."""
+"""Tests for the ReservationManager: conflicts, rules, cancel, undo and storage."""
 
 import datetime
 import json
@@ -147,27 +147,17 @@ class ValidationTests(unittest.TestCase):
         self.assertEqual(self.m.book(request(room="SOM 111", participants=70), TODAY).status, "confirmed")
 
 
-class WaitlistAndUndoTests(unittest.TestCase):
+class CancelAndUndoTests(unittest.TestCase):
     def setUp(self):
         self.m = small_campus()
         self.first = book(self.m, start="13:30", end="14:30")
 
-    def test_join_waitlist_needs_a_clash(self):
-        entry, errors = self.m.join_waitlist(request(start="15:00", end="16:00"), TODAY)
-        self.assertIsNone(entry)
-        self.assertEqual(len(errors), 1)
-
-    def test_cancel_serves_waitlist_first_come_first_served(self):
-        ana, _ = self.m.join_waitlist(request(requester="Ana", start="13:30", end="14:30"), TODAY)
-        ben, _ = self.m.join_waitlist(request(requester="Ben", start="13:30", end="14:30"), TODAY)
-        cara, _ = self.m.join_waitlist(request(requester="Cara", start="14:00", end="15:00"), TODAY)
-        record, served = self.m.cancel(self.first.ref)
+    def test_cancel_frees_the_slot(self):
+        record = self.m.cancel(self.first.ref)
+        self.assertIs(record, self.first)
         self.assertEqual(record.status, CANCELLED)
-        # Ana was first and fits; Ben now clashes with Ana; Cara clashes with Ana too.
-        self.assertEqual([r.requester for r in served], ["Ana"])
-        self.assertTrue(served[0].from_waitlist)
-        queue = self.m.waitlist("CTC 102", DAY)
-        self.assertEqual([e.request.requester for e in queue], ["Ben", "Cara"])
+        self.assertEqual(len(self.m.records), 1)          # kept in the array, so refs never shift
+        self.assertEqual(book(self.m, start="13:30", end="14:30").status, CONFIRMED)
 
     def test_undo_booking(self):
         second = book(self.m, start="15:00", end="16:00")
@@ -175,21 +165,15 @@ class WaitlistAndUndoTests(unittest.TestCase):
         self.assertEqual(len(self.m.records), 1)
         self.assertEqual(self.m.check_conflict("CTC 102", DAY, 900, 960).conflict, None)
 
-    def test_undo_cancel_restores_booking_and_waitlist(self):
-        self.m.join_waitlist(request(requester="Ana"), TODAY)
+    def test_undo_cancel_restores_the_booking(self):
         self.m.cancel(self.first.ref)
-        self.assertEqual(len(self.m.records), 2)          # Ana was booked from the waitlist
-        self.m.undo()
-        self.assertEqual(len(self.m.records), 1)
+        self.assertEqual(self.m.undo(), f"Undid the cancellation of {self.first.ref}; it is confirmed again.")
         self.assertEqual(self.first.status, CONFIRMED)
-        self.assertEqual([e.request.requester for e in self.m.waitlist("CTC 102", DAY)], ["Ana"])
         self.assertIs(self.m.check_conflict("CTC 102", DAY, 810, 870).conflict, self.first)
 
-    def test_undo_waitlist_join_and_empty_undo(self):
-        self.m.join_waitlist(request(requester="Ana"), TODAY)
-        self.m.undo()
-        self.assertEqual(len(self.m.waitlist("CTC 102", DAY)), 0)
+    def test_empty_undo(self):
         self.m.undo()                                     # undoes the first booking
+        self.assertEqual(len(self.m.records), 0)
         self.assertIsNone(self.m.undo())
 
     def test_cannot_cancel_twice(self):
@@ -269,14 +253,6 @@ class AccountOwnershipTests(unittest.TestCase):
         self.assertEqual(tally.get("bea"), [1, 0])
         self.assertIsNone(tally.get(""))                                # walk-ins have no account
 
-    def test_waitlist_requests_of_an_account(self):
-        self.m.join_waitlist(request(room="CTC 102", start="09:00", end="10:00", owner="bea"), TODAY)
-        self.m.join_waitlist(request(room="CTC 102", start="09:30", end="10:30", owner="andrew"), TODAY)
-        self.m.join_waitlist(request(room="CTC 103", start="08:00", end="08:30", owner="andrew"), TODAY)
-        found = [(entry.request.room, place, length) for entry, place, length in
-                 self.m.waitlist_requests_of("andrew")]
-        self.assertEqual(found, [("CTC 103", 1, 1), ("CTC 102", 2, 2)])  # soonest first; 2nd in CTC 102's line
-
     def test_undo_label_names_the_account(self):
         self.assertEqual(self.m.next_undo_label(), f"booking {self.walk_in.ref}")
         book(self.m, room="CTC 103", start="13:00", end="14:00", owner="andrew")
@@ -301,8 +277,6 @@ class StorageTests(unittest.TestCase):
         self.assertEqual(len(m.rooms), 127)
         m.book(BookingRequest("CTC 102", DAY, "13:30", "14:30", "Ana", 20, "Class", "MSYS 30 class",
                               owner="ana"), TODAY)
-        m.join_waitlist(BookingRequest("CTC 102", DAY, "13:30", "14:30", "Ben", 20, "Class", "MSYS 30 class",
-                                       owner="ben"), TODAY)
         m.book(BookingRequest("SOM 210", DAY, "09:00", "10:00", "Cara", 20, "Class", "CSCI 22 class"), TODAY)
         m.cancel("ES-0002")
         storage.save_manager(m, self.folder)
@@ -312,16 +286,16 @@ class StorageTests(unittest.TestCase):
         self.assertEqual([r.ref for r in loaded.records], ["ES-0001", "ES-0002"])
         self.assertEqual(loaded.get("ES-0002").status, CANCELLED)
         self.assertIsNotNone(loaded.check_conflict("CTC 102", DAY, 840, 900).conflict)
-        self.assertEqual([e.request.requester for e in loaded.waitlist("CTC 102", DAY)], ["Ben"])
         # Owners survive the round trip.
         self.assertEqual(loaded.get("ES-0001").owner, "ana")
         self.assertEqual(loaded.get("ES-0002").owner, "")
-        self.assertEqual(loaded.waitlist("CTC 102", DAY).peek().request.owner, "ben")
 
-    def test_files_from_before_accounts_still_load(self):
+    def test_older_files_still_load(self):
+        # Version 1 files had no owners and could hold waitlists; both are handled.
         old = {"version": 1, "next_entry_id": 1, "waitlists": [], "reservations": [
             {"ref": "ES-0001", "room": "CTC 102", "date": DAY, "start": "09:00", "end": "10:00",
-             "requester": "Ana", "participants": 20, "purpose": "Class", "status": "confirmed"}]}
+             "requester": "Ana", "participants": 20, "purpose": "Class", "status": "confirmed",
+             "from_waitlist": True}]}
         with open(os.path.join(self.folder, "reservations.json"), "w") as handle:
             json.dump(old, handle)
         loaded, warnings = storage.build_manager(self.folder)

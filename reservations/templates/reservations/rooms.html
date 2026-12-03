@@ -37,14 +37,12 @@
 
 {% if query %}
   <div class="lookup">
-    {% icon 'sparkle' 20 %}
+    {% icon 'search' 20 %}
     <div>
       {% if exact %}
-        <strong>Exact match: {{ exact.label }}</strong> — found by the binary search tree in {{ lookup.1 }} comparison{{ lookup.1|pluralize }}
-        (tree height {{ tree_height }} for {{ total }} rooms).
+        <strong>Exact match: {{ exact.label }}</strong> · {{ exact.building }} · {{ exact.capacity }} seats
       {% else %}
-        <strong>No room is called “{{ query }}”.</strong> The tree search stopped after {{ lookup.1 }} comparison{{ lookup.1|pluralize }}.
-        The list below shows partial matches instead.
+        <strong>No room is called “{{ query }}”.</strong> The list below shows partial matches instead.
       {% endif %}
     </div>
     {% if exact %}<a class="btn btn--sm" href="{% url 'room_schedule' exact.code %}" style="margin-left:auto">Open schedule</a>{% endif %}

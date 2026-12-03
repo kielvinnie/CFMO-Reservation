@@ -9,10 +9,6 @@
     <h1>Hi, {{ user.first_name|default:user.username }}! Where do you need a room?</h1>
     <p>You can book {{ earliest|date:"D, M j" }} onward: the CFMO asks for at least 3 clear working days' notice.</p>
   </div>
-  <div class="hero__actions">
-    <a class="btn btn--white btn--lg" href="{% url 'book' %}">{% icon 'plus' 18 %} Book a room</a>
-    <a class="btn btn--outline-light btn--lg" href="{% url 'rooms' %}">{% icon 'door' 18 %} Browse rooms</a>
-  </div>
 </section>
 
 <div class="grid grid--4" style="margin-bottom: 22px">
@@ -22,14 +18,14 @@
     <span class="stat__note">confirmed booking{{ upcoming_total|pluralize }} still ahead</span>
   </div>
   <div class="card stat">
-    <span class="stat__label">{% icon 'queue' 16 %} Waiting for a slot</span>
-    <span class="stat__value">{{ waiting|length }}</span>
-    <span class="stat__note">booked for you if it frees up</span>
-  </div>
-  <div class="card stat">
     <span class="stat__label">{% icon 'check' 16 %} All my bookings</span>
     <span class="stat__value">{{ confirmed }}</span>
-    <span class="stat__note">confirmed · {{ cancelled }} cancelled</span>
+    <span class="stat__note">confirmed, past and upcoming</span>
+  </div>
+  <div class="card stat">
+    <span class="stat__label">{% icon 'x' 16 %} Cancelled</span>
+    <span class="stat__value">{{ cancelled }}</span>
+    <span class="stat__note">booking{{ cancelled|pluralize }} you called off</span>
   </div>
   <div class="card stat">
     <span class="stat__label">{% icon 'door' 16 %} Rooms</span>
@@ -53,33 +49,9 @@
         <div class="empty"><strong>No upcoming bookings.</strong>Book a room and it will show up here.</div>
       {% endif %}
     </div>
-    <div class="card__foot">The soonest {{ upcoming|length }}, popped from a min-heap of your {{ heap_info.0 }} upcoming booking{{ heap_info.0|pluralize }} ({{ heap_info.1 }} comparison{{ heap_info.1|pluralize }} to build it).</div>
   </section>
 
   <div class="stack">
-    <section class="card">
-      <div class="card__head"><h2>{% icon 'queue' 18 %} My waitlist requests</h2></div>
-      <div class="card__body">
-        {% if waiting %}
-          <ul class="booking-list">
-            {% for entry, place, length in waiting %}
-              <li class="booking booking--compact">
-                <div class="booking__time">{{ entry.request.date|niceday }}<small>{{ entry.request|timespan }}</small></div>
-                <div>
-                  <a class="booking__title" href="{% url 'room_schedule' entry.request.room %}?date={{ entry.request.date }}">{{ entry.request.room }}</a>
-                  <div class="booking__meta"><span>{{ entry.request.title|default:entry.request.purpose }}</span></div>
-                </div>
-                <span class="badge badge--waitlist">#{{ place }} of {{ length }}</span>
-              </li>
-            {% endfor %}
-          </ul>
-        {% else %}
-          <div class="empty"><strong>You're not waiting for anything.</strong>If the slot you want is taken, you can join its waitlist.</div>
-        {% endif %}
-      </div>
-      <div class="card__foot">Each room has its own queue for the day, served first come, first served.</div>
-    </section>
-
     <section class="card">
       <div class="card__head"><h2>{% icon 'list' 18 %} Before you book</h2></div>
       <div class="card__body">

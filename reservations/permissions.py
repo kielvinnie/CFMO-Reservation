@@ -7,7 +7,7 @@ EagleSpace has two kinds of accounts:
     They see every reservation with names, cancel any booking, book on
     behalf of someone else, use Undo, open Under the Hood, and create or
     delete accounts.
-  * Students, such as andrew: they browse rooms, book, join waitlists, and
+  * Students, such as andrew: they browse rooms, book, and
     open or cancel only their own reservations. Other people's bookings
     appear as "Reserved", without names.
 
@@ -30,9 +30,9 @@ def display_name(user):
 
 
 def can_see(user, booking):
-    """Admins see every booking or waitlist request; students only their own.
+    """Admins see every booking; students only their own.
 
-    ``booking`` can be a Reservation or a BookingRequest: both have an owner.
+    ``booking`` is a Reservation (or a BookingRequest): both have an owner.
     """
     if not user.is_authenticated:
         return False

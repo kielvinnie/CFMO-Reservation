@@ -24,7 +24,7 @@ class Command(BaseCommand):
         if options["empty"]:
             demo_data.write_empty(folder)
             services.reset()
-            self.stdout.write(self.style.SUCCESS("Cleared every reservation and waitlist."))
+            self.stdout.write(self.style.SUCCESS("Cleared every reservation."))
             return
 
         today = services.today()
@@ -44,8 +44,7 @@ class Command(BaseCommand):
         if clash:
             self.stdout.write(f"     It clashes with {clash.ref} ({span(clash.start, clash.end)}); "
                               "EagleSpace offers 2:30-3:30 PM and nearby rooms.")
-        self.stdout.write("  2. Join the waitlist: andrew is #2, behind Bea Tan (1:30-2:00 PM).")
+        self.stdout.write("  2. Book the offered 2:30-3:30 PM slot instead.")
         if clash:
-            self.stdout.write(f"  3. Sign out, sign in as admin1 and cancel {clash.ref}: "
-                              "Bea Tan and andrew are both booked automatically.")
+            self.stdout.write(f"  3. Sign out, sign in as admin1 and cancel {clash.ref}. Its slot is free again.")
         self.stdout.write("  4. As admin1, press Undo, then open Under the Hood and Accounts.")

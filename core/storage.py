@@ -4,7 +4,7 @@ Reading and writing the JSON files in the data folder.
     rooms.json          the 127 LS rooms from the CFMO venue list (read-only)
     buildings.json      which buildings are next to each other (campus graph)
     holidays.json       dates that don't count as working days
-    reservations.json   every reservation and waitlist (written after each change)
+    reservations.json   every reservation (written after each change)
 
 JSON loading uses Python dicts and lists, which is fine: they only carry data
 in and out. All searching, sorting and indexing happens in the core structures.
@@ -16,7 +16,7 @@ import tempfile
 
 from .dynamic_array import DynamicArray
 from .manager import ReservationManager
-from .models import Reservation, Room, WaitlistEntry
+from .models import Reservation, Room
 
 ROOMS_FILE = "rooms.json"
 BUILDINGS_FILE = "buildings.json"
@@ -106,15 +106,6 @@ def load_state(manager, state, warnings=None):
             warnings.append(f"{record.ref} uses an unknown room, {record.room}.")
         if not manager.import_reservation(record):
             warnings.append(f"{record.ref} overlapped an earlier booking, so it was marked cancelled.")
-    for group in state.get("waitlists", []):
-        for item in group.get("entries", []):
-            try:
-                manager.import_waitlist_entry(WaitlistEntry.from_dict(item))
-            except (KeyError, ValueError, TypeError) as error:
-                warnings.append(f"Skipped an unreadable waitlist entry ({error}).")
-    next_id = state.get("next_entry_id")
-    if isinstance(next_id, int) and next_id > manager.next_entry_id:
-        manager.next_entry_id = next_id
     return warnings
 
 

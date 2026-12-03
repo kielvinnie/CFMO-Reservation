@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}EagleSpace{% endblock %} · EagleSpace</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23001196'/%3E%3Ctext x='16' y='22' font-family='Georgia' font-size='15' font-weight='700' fill='white' text-anchor='middle'%3EES%3C/text%3E%3C/svg%3E">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23001196'/%3E%3Ctext x='16' y='22' font-family='Segoe UI, Arial, sans-serif' font-size='15' font-weight='700' fill='white' text-anchor='middle'%3EES%3C/text%3E%3C/svg%3E">
   <link rel="stylesheet" href="{% static 'reservations/css/eaglespace.css' %}">
 </head>
 <body class="{% if is_admin %}is-admin{% endif %}">
@@ -12,7 +12,7 @@
     <div class="topbar__inner">
       <a class="brand" href="{% url 'dashboard' %}" aria-label="EagleSpace home">
         <span class="brand__mark">ES</span>
-        <span class="brand__text"><strong>EagleSpace</strong><small>Loyola Schools room reservations</small></span>
+        <span class="brand__text"><strong>EagleSpace</strong></span>
       </a>
       {% if user.is_authenticated %}
         <nav class="nav" aria-label="Main">
@@ -81,10 +81,6 @@
     {% block content %}{% endblock %}
   </main>
 
-  <footer class="footer">
-    EagleSpace · MSYS 30 final project by Kiel Bejasa and Andrew Zapico ·
-    A class project, not the official CFMO reservation portal. Rooms from the CFMO “Venue &amp; Equipment – LS Facilities” list.
-  </footer>
   <script src="{% static 'reservations/js/eaglespace.js' %}"></script>
 </body>
 </html>

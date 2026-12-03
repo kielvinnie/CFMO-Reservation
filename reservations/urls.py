@@ -9,7 +9,6 @@ urlpatterns = [
     path("rooms/", views.room_directory, name="rooms"),
     path("rooms/<str:code>/", views.room_schedule, name="room_schedule"),
     path("book/", views.book, name="book"),
-    path("book/waitlist/", views.join_waitlist, name="join_waitlist"),
     path("reservations/", views.search, name="search"),
     path("reservations/<str:ref>/", views.reservation_detail, name="reservation_detail"),
     path("reservations/<str:ref>/cancel/", views.cancel, name="cancel"),

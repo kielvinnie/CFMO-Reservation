@@ -1,6 +1,6 @@
 """
-Records used by the core: rooms, booking requests, reservations and
-waitlist entries. Each record can convert itself to and from a plain dict for
+Records used by the core: rooms, booking requests and reservations.
+Each record can convert itself to and from a plain dict for
 the JSON file.
 """
 
@@ -151,9 +151,9 @@ class Reservation:
     """
 
     __slots__ = ("number", "room", "date", "start", "end", "requester", "participants",
-                 "purpose", "organization", "title", "owner", "status", "created_at", "from_waitlist")
+                 "purpose", "organization", "title", "owner", "status", "created_at")
 
-    def __init__(self, number, request, created_at, status=CONFIRMED, from_waitlist=False):
+    def __init__(self, number, request, created_at, status=CONFIRMED):
         self.number = number
         self.room = request.room
         self.date = request.date
@@ -167,7 +167,6 @@ class Reservation:
         self.owner = request.owner              # username of the account that booked it
         self.status = status
         self.created_at = created_at
-        self.from_waitlist = from_waitlist
 
     @property
     def ref(self):
@@ -196,8 +195,6 @@ class Reservation:
             "status": self.status,
             "created_at": self.created_at,
         })
-        if self.from_waitlist:
-            data["from_waitlist"] = True
         return data
 
     @classmethod
@@ -207,35 +204,7 @@ class Reservation:
             request=BookingRequest.from_dict(data),
             created_at=data.get("created_at", ""),
             status=data.get("status", CONFIRMED),
-            from_waitlist=data.get("from_waitlist", False),
         )
 
     def __repr__(self):
         return f"Reservation({self.ref}, {self.room!r}, {self.date}, {self.time_range}, {self.status})"
-
-
-class WaitlistEntry:
-    """A request waiting in a (room, date) queue for its slot to free up."""
-
-    __slots__ = ("entry_id", "request", "joined_at")
-
-    def __init__(self, entry_id, request, joined_at):
-        self.entry_id = entry_id
-        self.request = request
-        self.joined_at = joined_at
-
-    @property
-    def label(self):
-        return f"W-{self.entry_id:03d}"
-
-    def to_dict(self):
-        data = self.request.to_dict()
-        data.update({"entry_id": self.entry_id, "joined_at": self.joined_at})
-        return data
-
-    @classmethod
-    def from_dict(cls, data):
-        return cls(int(data["entry_id"]), BookingRequest.from_dict(data), data.get("joined_at", ""))
-
-    def __repr__(self):
-        return f"WaitlistEntry({self.label}, {self.request!r})"

@@ -4,9 +4,8 @@ Sample reservations for the demo (used by `python manage.py reset_demo_data`).
 The bookings are placed around "today" so the dashboard always has something
 to show. One day is set up to replay the proposal's example: on the first
 bookable day, CTC 102 has a 1:30-2:30 PM booking, so a request for 2:00-3:00
-clashes and EagleSpace offers 2:30-3:30 instead. Bea Tan is already waiting
-for 1:30-2:00, so when an admin cancels the 1:30 booking, the waitlist books
-her (and anyone queued behind her who now fits) automatically.
+clashes and EagleSpace offers 2:30-3:30 instead. When an admin cancels the
+1:30 booking, the 2:00-3:00 slot can be booked.
 
 Every booking has an owner: the username of the account that made it. The
 student demo account "andrew" owns a few bookings of his own; the rest belong
@@ -22,7 +21,7 @@ import random
 from core import storage
 from core.dynamic_array import DynamicArray
 from core.manager import ReservationManager
-from core.models import CANCELLED, CONFIRMED, PURPOSES, BookingRequest, WaitlistEntry
+from core.models import CANCELLED, CONFIRMED, PURPOSES, BookingRequest
 from core.sorting import merge_sort
 from core.timeutil import CLOSING, OPENING, hhmm, overlaps
 from core.validation import CO_CURRICULAR_DAYS, CO_CURRICULAR_END, CO_CURRICULAR_START, earliest_bookable_date, \
@@ -181,10 +180,6 @@ def build_demo(data_dir, today, seed=30):
     for created, request, status in merge_sort(plan, key=lambda item: item[0]):
         manager.import_booking(request, created, status)
 
-    # 6. Bea Tan is already waiting for the demo room at 1:30-2:00 PM.
-    waiting = BookingRequest("CTC 102", demo_iso, "13:30", "14:00", "Bea Tan", 25, "Meeting / General Assembly",
-                             "Film Circle", "Officers' Huddle", owner=username_for("Bea Tan"))
-    manager.import_waitlist_entry(WaitlistEntry(1, waiting, _created_at(rng, demo_day, today)))
     return manager, demo_day
 
 

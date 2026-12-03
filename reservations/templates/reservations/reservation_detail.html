@@ -18,9 +18,8 @@
           <div class="row" style="margin-bottom: 6px">
             <span class="ref" style="font-size: 14px">{{ r.ref }}</span>
             {% if r.is_active %}<span class="badge badge--confirmed badge--dot">Confirmed</span>{% else %}<span class="badge badge--cancelled badge--dot">Cancelled</span>{% endif %}
-            {% if r.from_waitlist %}<span class="badge badge--waitlist">Booked from the waitlist</span>{% endif %}
           </div>
-          <h1 style="font-family: var(--serif); font-size: 28px; color: var(--blue-900)">{% if r.title %}{{ r.title }}{% else %}{{ r.purpose }}{% endif %}</h1>
+          <h1 class="detail-title">{% if r.title %}{{ r.title }}{% else %}{{ r.purpose }}{% endif %}</h1>
           <p class="muted" style="margin-top: 4px">{{ r.room }} · {{ r.date|niceday:"year" }} · {{ r|timespan }} ({{ r.duration|duration }})</p>
         </div>
       </div>
@@ -39,7 +38,7 @@
 
       <div class="form-actions">
         {% if r.is_active %}
-          <form method="post" action="{% url 'cancel' r.ref %}" data-confirm="Cancel {{ r.ref }}? Anyone on this room's waitlist for the day may get the slot.">
+          <form method="post" action="{% url 'cancel' r.ref %}" data-confirm="Cancel {{ r.ref }}? The time slot will be free for others to book.">
             {% csrf_token %}
             <button class="btn btn--danger" type="submit">{% icon 'x' 16 %} Cancel reservation</button>
           </form>
@@ -49,7 +48,6 @@
         {% if created %}<span class="muted" style="font-size: 12.5px">Booked {{ created|date:"M j, Y, g:i A" }}</span>{% endif %}
       </div>
     </div>
-    <div class="card__foot">Looked up in O(1): {{ r.ref }} is stored at index {{ index }} of the reservation array.</div>
   </section>
 
   <div class="stack">
@@ -78,18 +76,6 @@
         {% endif %}
       </div>
     </section>
-    {% if queue %}
-      <section class="card">
-        <div class="card__head"><h2>{% icon 'queue' 18 %} Waiting for this room</h2><span class="badge badge--waitlist">{{ queue|length }}</span></div>
-        <div class="card__body">
-          <div class="queue">
-            {% for entry in queue %}
-              <span class="queue__item"><span class="queue__pos">{{ forloop.counter }}</span>{% if entry.request|visible_to:user %}{% if entry.request.owner == user.username and not is_admin %}You{% else %}{{ entry.request.requester }}{% endif %}{% else %}Someone{% endif %} · {{ entry.request.start|clock }}–{{ entry.request.end|clock }}</span>
-            {% endfor %}
-          </div>
-        </div>
-      </section>
-    {% endif %}
   </div>
 </div>
 {% endblock %}

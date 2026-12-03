@@ -93,7 +93,7 @@ class SignInTests(EagleSpaceTestCase):
         response = self.client.post(reverse("login"), {"username": "admin1", "password": "1"}, follow=True)
         self.assertContains(response, "Welcome, CFMO Admin!")
         self.assertContains(response, "signed in as an admin.")
-        self.assertContains(response, "Admin view")
+        self.assertContains(response, "Today's schedule")          # the admin dashboard
         self.client.post(reverse("logout"))
 
         response = self.client.post(reverse("login"), {"username": "andrew", "password": "1"}, follow=True)
@@ -178,7 +178,7 @@ class AdminScreenTests(EagleSpaceTestCase):
         self.assertContains(response, "already booked", status_code=409)
         self.assertContains(response, self.clash.ref, status_code=409)
         self.assertContains(response, "Same room, 2:30–3:30 PM", status_code=409)
-        self.assertContains(response, "Join the waitlist", status_code=409)
+        self.assertNotContains(response, "waitlist", status_code=409)
 
     def test_admin_can_book_for_someone_else(self):
         response = self.client.post(reverse("book"), self.booking(start="14:30", end="15:30"))
@@ -202,9 +202,11 @@ class AdminScreenTests(EagleSpaceTestCase):
     def test_search_and_sort(self):
         response = self.client.get(reverse("search"), {"room": "CTC 102", "date": DEMO_DAY, "sort": "datetime"})
         self.assertContains(response, self.clash.ref)
-        self.assertContains(response, "Merge sort")
-        response = self.client.get(reverse("search"), {"sort": "participants"})
-        self.assertContains(response, "Quicksort")
+        with services.manager() as m:
+            self.assertEqual(m.metrics.sort[0], "Merge sort")
+        self.client.get(reverse("search"), {"sort": "participants"})
+        with services.manager() as m:
+            self.assertEqual(m.metrics.sort[0], "Quicksort")
         response = self.client.get(reverse("search"), {"requester": "maria"})
         self.assertContains(response, "Maria Santos")
         response = self.client.get(reverse("search"), {"date": "not-a-date"})
@@ -292,44 +294,38 @@ class StudentScreenTests(EagleSpaceTestCase):
 
 
 # ---------------------------------------------------------------------------
-# The full waitlist story across both roles
+# The clash story across both roles
 # ---------------------------------------------------------------------------
-class WaitlistStoryTests(EagleSpaceTestCase):
-    def test_student_waits_admin_cancels_both_get_booked_then_undo(self):
-        # andrew asks for 2:00-3:00 PM, which clashes; he joins the waitlist behind Bea Tan.
+class ClashStoryTests(EagleSpaceTestCase):
+    def test_clash_then_admin_cancels_then_student_books_then_undo(self):
+        # andrew asks for 2:00-3:00 PM, which clashes with the 1:30-2:30 booking.
         self.as_student()
-        response = self.client.post(reverse("join_waitlist"), self.booking())
-        self.assertEqual(response.status_code, 302)
-        page = self.client.get(response.url)
-        self.assertContains(page, "#2 on the waitlist")
-        dashboard = self.client.get(reverse("dashboard"))
-        self.assertContains(dashboard, "#2 of 2")
+        self.assertEqual(self.client.post(reverse("book"), self.booking()).status_code, 409)
 
-        # The admin cancels the 1:30-2:30 booking: Bea (1:30-2:00) and andrew (2:00-3:00) both fit.
+        # The admin cancels the 1:30-2:30 booking; nobody is booked automatically.
         self.as_admin()
         response = self.client.post(reverse("cancel", kwargs={"ref": self.clash.ref}), follow=True)
         self.assertContains(response, f"Cancelled {self.clash.ref}")
-        self.assertContains(response, "Booked from the waitlist")
-        self.assertContains(response, "Bea Tan")
-        self.assertContains(response, "Andrew Zapico")
         with services.manager() as m:
-            self.assertEqual(len(m.waitlist("CTC 102", DEMO_DAY)), 0)
             self.assertEqual(m.next_undo_label(), f"cancellation of {self.clash.ref} by admin1")
+            records_before = len(m.records)
 
-        # andrew now sees the new booking as his own.
+        # Now andrew's 2:00-3:00 request goes through.
         self.as_student()
-        mine = self.client.get(reverse("search"), {"date": DEMO_DAY})
-        self.assertContains(mine, "CTC 102")
-        self.assertContains(mine, "2:00–3:00 PM")
+        response = self.client.post(reverse("book"), self.booking())
+        self.assertEqual(response.status_code, 302)
+        with services.manager() as m:
+            self.assertEqual(len(m.records), records_before + 1)
         self.assertContains(self.client.get(reverse("dashboard")), "2:00–3:00 PM")
 
-        # The admin undoes the cancellation: the booking is back and both are waiting again.
+        # The admin undoes andrew's booking, then the cancellation.
         self.as_admin()
+        self.client.post(reverse("undo"), {"next": reverse("dashboard")})
         response = self.client.post(reverse("undo"), {"next": reverse("dashboard")}, follow=True)
         self.assertContains(response, "it is confirmed again")
         with services.manager() as m:
             self.assertTrue(m.get(self.clash.ref).is_active)
-            self.assertEqual([e.request.owner for e in m.waitlist("CTC 102", DEMO_DAY)], ["bea.tan", "andrew"])
+            self.assertEqual(len(m.records), records_before)
 
 
 # ---------------------------------------------------------------------------

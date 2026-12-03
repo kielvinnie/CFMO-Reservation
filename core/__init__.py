@@ -9,7 +9,7 @@ Data structures (all written by hand):
     dynamic_array.DynamicArray   - stores every reservation record          (proposal)
     hash_table.HashTable         - (room, date) -> that day's bookings        (proposal)
     linked_list.LinkedList       - hash table chains, queue nodes
-    fifo_queue.Queue             - first-come, first-served waitlists
+    fifo_queue.Queue             - BFS frontier; level-by-level tree walk
     stack.Stack                  - undo history
     min_heap.MinHeap             - next upcoming bookings
     bst.BinarySearchTree         - room directory keyed by room code

@@ -4,8 +4,7 @@ MSYS 30 final project by Kiel Vinnie Tan Bejasa and Andrew Gabriel Zapico.
 
 EagleSpace takes room reservations for the Loyola Schools, checks them against the CFMO booking rules,
 and refuses any booking that overlaps another one in the same room. When a slot is taken it offers
-the next free time in the same room, free rooms in the nearest buildings, or a place on a
-first-come, first-served waitlist.
+the next free time in the same room or free rooms in the nearest buildings.
 
 There are two kinds of accounts. **Students** book rooms and manage their own reservations; other
 people's bookings show up only as "Reserved". **Admins** (the CFMO office) see every reservation, book
@@ -52,7 +51,7 @@ python manage.py runserver
 | Username | Role | Can do |
 |---|---|---|
 | `admin1` | Admin (CFMO) | Everything below, plus: see every reservation with names, book for anyone, cancel any booking, **Undo**, **Accounts** (create or delete accounts), **Under the Hood** |
-| `andrew` | Student | Browse rooms and schedules, book (as himself), join waitlists, **My reservations**, cancel his own bookings |
+| `andrew` | Student | Browse rooms and schedules, book (as himself), **My reservations**, cancel his own bookings |
 
 - Students see other people's bookings as **Reserved** (time only, no names), and get a "someone else's
   reservation" page if they open one by its link. The rules are all in `reservations/permissions.py`.
@@ -73,10 +72,10 @@ This replaces the reservations with fresh sample bookings around today's date an
    people's bookings say only "Reserved".
 2. Book **CTC 102** on the first bookable day, **2:00–3:00 PM**. It clashes with the 1:30–2:30 PM booking,
    and EagleSpace offers **2:30–3:30 PM** (the example from our proposal) plus free rooms nearby.
-3. Join the waitlist: andrew is **#2**, behind Bea Tan (1:30–2:00 PM).
-4. Sign out and sign in as **admin1**. Open the 1:30 PM booking and cancel it: Bea Tan *and* andrew are
-   booked automatically, in the order they joined.
-5. Press **Undo** (top bar), then open **Under the Hood** and **Accounts**.
+3. Sign out and sign in as **admin1**. Open the 1:30 PM booking and cancel it: the slot is free again,
+   so andrew's 2:00–3:00 PM request now goes through.
+4. Press **Undo** (top bar) to bring the cancelled booking back, then open
+   **Under the Hood** and **Accounts**.
 
 To freeze the date for a repeatable demo, set `EAGLESPACE_TODAY = '2026-12-01'` in
 `cfmo_portal/settings.py`. `python manage.py reset_demo_data --empty` clears everything.
@@ -87,7 +86,7 @@ To freeze the date for a repeatable demo, set `EAGLESPACE_TODAY = '2026-12-01'` 
 python manage.py test
 ```
 
-Runs all 104 tests: 73 for the core (`tests/`) and 31 for the screens, sign-in and permissions
+Runs all 102 tests: 71 for the core (`tests/`) and 31 for the screens, sign-in and permissions
 (`reservations/tests.py`).
 The **Testing** panel in VS Code (beaker icon) runs the core tests on their own.
 
@@ -113,7 +112,7 @@ CFMO Reservation/
 │   ├── dynamic_array.py    DynamicArray: every reservation record           (proposal)
 │   ├── hash_table.py       HashTable: "ROOM|DATE" → that day's bookings      (proposal)
 │   ├── linked_list.py      LinkedList: hash table chains, queue nodes
-│   ├── fifo_queue.py       Queue: waitlists, first come, first served
+│   ├── fifo_queue.py       Queue: BFS frontier, level-by-level tree walk
 │   ├── stack.py            Stack: undo history
 │   ├── min_heap.py         MinHeap: the next five upcoming bookings
 │   ├── bst.py              BinarySearchTree: room directory
@@ -122,7 +121,7 @@ CFMO Reservation/
 │   ├── sorting.py          merge sort (proposal), quicksort, insertion/bubble/selection sort
 │   ├── validation.py       CFMO booking rules
 │   ├── manager.py          ReservationManager: ties everything together
-│   ├── models.py           Room, BookingRequest, Reservation, WaitlistEntry
+│   ├── models.py           Room, BookingRequest, Reservation
 │   ├── storage.py          JSON load/save (atomic writes)
 │   └── timeutil.py         minutes-after-midnight helpers
 ├── reservations/           Django app: views, forms, templates, CSS
@@ -145,7 +144,7 @@ CFMO Reservation/
 | Linear search **(proposal)** | `core/searching.py` | Search by room/date/requester; conflict check over k bookings | O(n) / O(k) |
 | Merge sort **(proposal)** | `core/sorting.py` | Date/time and room listings (stable) | O(n log n) |
 | Linked list | `core/linked_list.py` | Hash chains and queue nodes | O(1) at the ends |
-| Queue | `core/fifo_queue.py` | Waitlists | O(1) |
+| Queue | `core/fifo_queue.py` | BFS frontier (nearest building first) | O(1) |
 | Stack | `core/stack.py` | Undo | O(1) |
 | Min-heap | `core/min_heap.py` | Next five bookings on the dashboard (everyone's, or one student's) | O(n) build, O(log n) pop |
 | Binary search tree | `core/bst.py` | Room directory, built balanced | O(log r) search |

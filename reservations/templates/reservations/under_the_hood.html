@@ -106,29 +106,6 @@
   </section>
 
   <section class="card">
-    <div class="card__head"><h2>{% icon 'queue' 18 %} Waitlist queues</h2></div>
-    <div class="card__body">
-      {% if waitlists %}
-        <div class="stack" style="gap: 14px">
-          {% for room, date, queue in waitlists %}
-            <div>
-              <div style="font-weight: 650; margin-bottom: 6px"><a href="{% url 'room_schedule' room %}?date={{ date }}">{{ room }}</a> · {{ date|niceday }}</div>
-              <div class="queue">
-                <span class="queue__label">Front</span>
-                {% for entry in queue %}<span class="queue__item"><span class="queue__pos">{{ forloop.counter }}</span>{{ entry.request.requester }}</span>{% endfor %}
-                <span class="queue__label">Back</span>
-              </div>
-            </div>
-          {% endfor %}
-        </div>
-      {% else %}
-        <div class="empty" style="padding: 18px"><strong>No one is waiting.</strong></div>
-      {% endif %}
-      <p class="muted" style="font-size: 13px; margin-top: 12px">First in, first out, as the CFMO's first-come, first-served rule requires. Enqueue and dequeue are O(1) on a linked list.</p>
-    </div>
-  </section>
-
-  <section class="card">
     <div class="card__head"><h2>{% icon 'clock' 18 %} Min-heap of upcoming bookings</h2><span class="badge">{{ heap_size }} items</span></div>
     <div class="card__body">
       <div class="heap-array">
@@ -202,7 +179,7 @@
         <tr><td>Binary search</td><td>Next free slot; conflict check comparison</td><td><span class="bigO">O(log k)</span></td><td><span class="bigO">O(1)</span></td></tr>
         <tr><td>Insertion sort pass</td><td>Keep each room's day in order</td><td><span class="bigO">O(k)</span></td><td><span class="bigO">O(1)</span></td></tr>
         <tr><td>Quicksort</td><td>Sort by participants</td><td><span class="bigO">O(n log n)</span> avg, <span class="bigO">O(n²)</span> worst</td><td><span class="bigO">O(log n)</span></td></tr>
-        <tr><td>Queue · Stack</td><td>Waitlists · Undo</td><td><span class="bigO">O(1)</span> per operation</td><td><span class="bigO">O(n)</span></td></tr>
+        <tr><td>Queue · Stack</td><td>BFS frontier · Undo</td><td><span class="bigO">O(1)</span> per operation</td><td><span class="bigO">O(n)</span></td></tr>
         <tr><td>Min-heap</td><td>Next five bookings</td><td><span class="bigO">O(n)</span> build, <span class="bigO">O(log n)</span> pop</td><td><span class="bigO">O(n)</span></td></tr>
         <tr><td>Binary search tree</td><td>Room directory</td><td><span class="bigO">O(log r)</span> search (balanced)</td><td><span class="bigO">O(r)</span></td></tr>
         <tr><td>Graph + BFS</td><td>Nearest free room</td><td><span class="bigO">O(V + E)</span></td><td><span class="bigO">O(V + E)</span></td></tr>

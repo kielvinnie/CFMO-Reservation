@@ -3,18 +3,12 @@
 {% block title %}Dashboard{% endblock %}
 
 {% block content %}
-<section class="hero card--blue">
+<div class="page-head">
   <div>
-    <div class="eyebrow" style="color: var(--blue-200)">{{ today|date:"l, F j, Y" }} · Admin view</div>
-    <h1>Every room, every booking, and who is waiting.</h1>
-    <p>New bookings open {{ earliest|date:"D, M j" }} onward: the CFMO asks for at least 3 clear working days' notice.
-      As an admin you can book for anyone, cancel any reservation and undo the last change.</p>
+    <div class="eyebrow">{{ today|date:"l, F j, Y" }}</div>
+    <h1>Dashboard</h1>
   </div>
-  <div class="hero__actions">
-    <a class="btn btn--white btn--lg" href="{% url 'book' %}">{% icon 'plus' 18 %} Book a room</a>
-    <a class="btn btn--outline-light btn--lg" href="{% url 'rooms' %}">{% icon 'door' 18 %} Browse rooms</a>
-  </div>
-</section>
+</div>
 
 <div class="grid grid--4" style="margin-bottom: 22px">
   <div class="card stat">
@@ -33,9 +27,9 @@
     <span class="stat__note">in {{ building_count }} buildings and venues</span>
   </div>
   <div class="card stat">
-    <span class="stat__label">{% icon 'queue' 16 %} On waitlists</span>
-    <span class="stat__value">{{ waitlisted }}</span>
-    <span class="stat__note">served first come, first served</span>
+    <span class="stat__label">{% icon 'clock' 16 %} Earliest bookable day</span>
+    <span class="stat__value">{{ earliest|date:"M j" }}</span>
+    <span class="stat__note">3 clear working days' notice</span>
   </div>
 </div>
 
@@ -54,7 +48,6 @@
         <div class="empty"><strong>No bookings today.</strong>Every room is free.</div>
       {% endif %}
     </div>
-    <div class="card__foot">Found with linear search on today's date, then put in time order with merge sort.</div>
   </section>
 
   <div class="stack">
@@ -69,29 +62,8 @@
           <div class="empty"><strong>Nothing coming up.</strong>New bookings will appear here.</div>
         {% endif %}
       </div>
-      <div class="card__foot">The five earliest from a min-heap of {{ heap_info.0 }} upcoming bookings ({{ heap_info.1 }} comparisons).</div>
     </section>
 
-    <section class="card">
-      <div class="card__head"><h2>{% icon 'queue' 18 %} Waitlists</h2></div>
-      <div class="card__body">
-        {% if waitlists %}
-          <ul class="booking-list">
-            {% for room, date, queue in waitlists %}
-              <li class="booking" style="grid-template-columns: 1fr auto">
-                <div>
-                  <a class="booking__title" href="{% url 'room_schedule' room %}?date={{ date }}">{{ room }}</a>
-                  <div class="booking__meta"><span>{% icon 'calendar' 14 %}{{ date|niceday }}</span></div>
-                </div>
-                <span class="badge badge--waitlist">{{ queue|length }} waiting</span>
-              </li>
-            {% endfor %}
-          </ul>
-        {% else %}
-          <div class="empty"><strong>No one is waiting.</strong>If a slot is taken, you can join its waitlist.</div>
-        {% endif %}
-      </div>
-    </section>
   </div>
 </div>
 {% endblock %}

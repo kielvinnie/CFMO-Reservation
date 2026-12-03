@@ -60,7 +60,6 @@
         {% endfor %}
       </div>
     </div>
-    <div class="card__foot">This day's bookings come from one hash table lookup on “{{ room.code }}|{{ day_iso }}”. They stay in time order because each new booking is placed with one insertion-sort pass.{% if not is_admin %} Other people's bookings show only as “Reserved”.{% endif %}</div>
   </section>
 
   <div class="stack">
@@ -90,7 +89,7 @@
             {% if finder.slot %}
               <span class="option__icon option__icon--green">{% icon 'check' 18 %}</span>
               <div class="option__text"><strong>{{ finder.slot|timespan }} is free</strong>
-                <small>Binary search over {{ finder.k }} booking{{ finder.k|pluralize }}: {{ finder.comparisons }} comparison{{ finder.comparisons|pluralize }} to find where to start looking.</small></div>
+                <small>{{ room.code }}, {{ day|date:"D, M j" }}</small></div>
               <a class="btn btn--sm" href="{{ finder.book_url }}">Book</a>
             {% else %}
               <span class="option__icon option__icon--amber">{% icon 'alert' 18 %}</span>
@@ -102,24 +101,6 @@
       </div>
     </section>
 
-    <section class="card">
-      <div class="card__head"><h2>{% icon 'queue' 18 %} Waitlist for this day</h2></div>
-      <div class="card__body">
-        {% if queue %}
-          <div class="queue">
-            <span class="queue__label">Front</span>
-            {% for entry in queue %}
-              <span class="queue__item {% if entry.request.owner == user.username and not is_admin %}queue__item--mine{% endif %}"><span class="queue__pos">{{ forloop.counter }}</span>{% if is_admin %}{{ entry.request.requester }}{% elif entry.request.owner == user.username %}You{% else %}Someone{% endif %} · {{ entry.request.start|clock }}–{{ entry.request.end|clock }}</span>
-              {% if not forloop.last %}<span class="queue__arrow">{% icon 'arrow-right' 14 %}</span>{% endif %}
-            {% endfor %}
-            <span class="queue__label">Back</span>
-          </div>
-          <p class="muted" style="font-size: 13px; margin-top: 12px">When a booking here is cancelled, requests are checked from the front. The first ones that fit are booked automatically.</p>
-        {% else %}
-          <div class="empty" style="padding: 18px"><strong>No one is waiting.</strong>If you try a taken slot, you'll be offered a place in line.</div>
-        {% endif %}
-      </div>
-    </section>
   </div>
 </div>
 {% endblock %}

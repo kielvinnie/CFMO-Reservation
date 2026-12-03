@@ -1,9 +1,9 @@
 """
-FIFO queue for waitlists.
+FIFO queue (first in, first out).
 
-The CFMO guidelines say reservations are "entertained on a first-come,
-first-serve basis", so each (room, date) waitlist is a queue: whoever joined
-first is served first when a slot frees up.
+Used by breadth-first search over the campus graph (the frontier of
+buildings still to visit, nearest first) and by the room tree's
+level-by-level walk shown on Under the Hood.
 """
 
 from .dynamic_array import DynamicArray

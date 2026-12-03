@@ -81,8 +81,8 @@ class AccountForm(forms.Form):
     """New account, made by an admin on the Accounts page."""
 
     ROLES = (
-        ("student", "Student · books rooms for themselves"),
-        ("admin", "Admin · manages every reservation and account"),
+        ("student", "Student"),
+        ("admin", "Admin"),
     )
 
     username = forms.CharField(

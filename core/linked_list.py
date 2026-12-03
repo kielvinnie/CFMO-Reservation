@@ -3,7 +3,7 @@ Singly linked list.
 
 Used in two places:
   * as the chain inside each hash table bucket (separate chaining), and
-  * as the storage behind the FIFO waitlist queue.
+  * as the storage behind the FIFO Queue (BFS over the campus graph).
 """
 
 from .counter import tick

@@ -21,16 +21,15 @@ import datetime
 from .bst import BinarySearchTree, normalize_key
 from .counter import OpCounter
 from .dynamic_array import DynamicArray
-from .fifo_queue import Queue
 from .graph import Graph
 from .hash_table import HashTable
 from .min_heap import MinHeap
-from .models import CANCELLED, CONFIRMED, Reservation, WaitlistEntry
+from .models import CANCELLED, CONFIRMED, Reservation
 from .searching import linear_search, linear_search_first, lower_bound
 from .sorting import insert_sorted, merge_sort, quick_sort
 from .stack import Stack
-from .timeutil import CLOSING, OPENING, nice_date, overlaps, span
-from .validation import RuleViolation, validate_request
+from .timeutil import CLOSING, OPENING, overlaps, span
+from .validation import validate_request
 
 SORT_ORDERS = (
     ("datetime", "Date and time", "Merge sort"),
@@ -115,19 +114,9 @@ class _BookAction:
         self.label = label
 
 
-class _WaitlistAction:
-    def __init__(self, key, before, label):
-        self.key = key              # "ROOM|DATE"
-        self.before = before        # queue contents before joining (DynamicArray)
-        self.label = label
-
-
 class _CancelAction:
-    def __init__(self, position, key, before, served, label):
+    def __init__(self, position, label):
         self.position = position    # the cancelled record
-        self.key = key
-        self.before = before        # waitlist before serving (DynamicArray or None)
-        self.served = served        # positions booked from the waitlist (DynamicArray)
         self.label = label
 
 
@@ -147,7 +136,6 @@ class ReservationManager:
         self.day_index = HashTable(64)           # "ROOM|DATE" -> DynamicArray of positions, by start
 
         # Supporting structures
-        self.waitlists = HashTable(16)           # "ROOM|DATE" -> Queue of WaitlistEntry
         self.undo_stack = Stack()
         self.holidays = HashTable(16)
         for day in holidays:
@@ -179,7 +167,6 @@ class ReservationManager:
         for u, v in building_edges:
             self.campus.add_edge(u, v)
 
-        self.next_entry_id = 1
         self.metrics = Metrics()
 
     # ================================================================ helpers
@@ -464,41 +451,6 @@ class ReservationManager:
             counts[0 if r.is_active else 1] += 1
         return tally
 
-    # ============================================================== waitlists
-    def waitlist(self, room_code, date):
-        return self.waitlists.get(self.day_key(room_code, date))
-
-    def waitlist_total(self):
-        total = 0
-        for queue in self.waitlists.values():
-            total += len(queue)
-        return total
-
-    def all_waitlists(self):
-        """Non-empty waitlists as (room, date, queue), ordered by date then room."""
-        found = DynamicArray()
-        for key, queue in self.waitlists.items():
-            if len(queue):
-                room, date = key.split("|")
-                found.append((room, date, queue))
-        return merge_sort(found, key=lambda item: (item[1], normalize_key(item[0])))
-
-    def waitlist_requests_of(self, owner):
-        """One account's waiting requests as (entry, place in line, line length), soonest first.
-
-        Walks every queue front to back, so the place in line is simply the
-        position reached. O(total waiting) plus a merge sort of the matches.
-        """
-        found = DynamicArray()
-        for queue in self.waitlists.values():
-            place = 0
-            for entry in queue:
-                place += 1
-                if entry.request.owner == owner:
-                    found.append((entry, place, len(queue)))
-        return merge_sort(found, key=lambda item: (item[0].request.date, item[0].request.start,
-                                                    normalize_key(item[0].request.room)))
-
     # =============================================================== commands
     def _validate(self, request, today):
         room = self.find_room(request.room) if request.room else None
@@ -508,13 +460,13 @@ class ReservationManager:
             enforce_special_halls=self.enforce_special_halls,
         )
 
-    def _append(self, request, created_at, from_waitlist=False):
+    def _append(self, request, created_at):
         """Store a new confirmed record and index it. O(1) amortised + O(k)."""
         if request.room:
             room = self.find_room(request.room, record=False)
             if room is not None:
                 request.room = room.code          # use the directory's spelling
-        record = Reservation(len(self.records) + 1, request, created_at, CONFIRMED, from_waitlist)
+        record = Reservation(len(self.records) + 1, request, created_at, CONFIRMED)
         self.records.append(record)
         self._index_insert(len(self.records) - 1)
         return record
@@ -542,33 +494,12 @@ class ReservationManager:
         """Return " by andrew" for undo labels, so an admin can see whose action it was."""
         return f" by {owner}" if owner else ""
 
-    def join_waitlist(self, request, today, now=None):
-        """Queue a request whose slot is taken. Returns (entry, errors)."""
-        room, errors = self._validate(request, today)
-        if len(errors):
-            return None, errors
-        request.room = room.code
-        if self.check_conflict(room.code, request.date, request.start, request.end).conflict is None:
-            problems = DynamicArray()
-            problems.append(RuleViolation("start", "That slot is free now, so book it directly."))
-            return None, problems
-        key = self.day_key(room.code, request.date)
-        queue = self.waitlists.get(key)
-        if queue is None:
-            queue = Queue()
-            self.waitlists.put(key, queue)
-        before = queue.snapshot()
-        entry = WaitlistEntry(self.next_entry_id, request, now or self.now_text())
-        self.next_entry_id += 1
-        queue.enqueue(entry)
-        self.undo_stack.push(_WaitlistAction(
-            key, before, f"waitlist request for {room.code} on {nice_date(request.date)}{self._by(request.owner)}"))
-        return entry, DynamicArray()
-
     def cancel(self, ref, now=None, by=""):
-        """Cancel a booking and serve its waitlist. Returns (record, served bookings).
+        """Cancel a booking so its slot is free again. Returns the record.
 
-        ``by`` is the username of whoever cancelled (shown on the undo button).
+        The record stays in the array (marked cancelled), so reference numbers
+        never shift. ``by`` is the username of whoever cancelled (shown on the
+        undo button).
         """
         record = self.get(ref)
         if record is None:
@@ -578,36 +509,8 @@ class ReservationManager:
         position = record.number - 1
         record.status = CANCELLED
         self._index_remove(position)
-
-        key = self.day_key(record.room, record.date)
-        queue = self.waitlists.get(key)
-        before = None if queue is None else queue.snapshot()
-        served = self._serve_waitlist(key, now or self.now_text())
-        self.undo_stack.push(_CancelAction(position, key, before, served,
-                                          f"cancellation of {record.ref}{self._by(by)}"))
-        return record, DynamicArray.from_iterable(self.records[p] for p in served)
-
-    def _serve_waitlist(self, key, now):
-        """Book every waiting request that now fits, in arrival order.
-
-        Requests that still clash keep their place in line. O(w * k).
-        """
-        served = DynamicArray()
-        queue = self.waitlists.get(key)
-        if queue is None or queue.is_empty():
-            return served
-        still_waiting = Queue()
-        while not queue.is_empty():
-            entry = queue.dequeue()
-            request = entry.request
-            if self.check_conflict(request.room, request.date, request.start, request.end,
-                                   record=False).conflict is None:
-                self._append(request, now, from_waitlist=True)
-                served.append(len(self.records) - 1)
-            else:
-                still_waiting.enqueue(entry)
-        self.waitlists.put(key, still_waiting)
-        return served
+        self.undo_stack.push(_CancelAction(position, f"cancellation of {record.ref}{self._by(by)}"))
+        return record
 
     # ================================================================== undo
     def can_undo(self):
@@ -628,20 +531,7 @@ class ReservationManager:
             self.records.pop()
             return f"Undid the {action.label}."
 
-        if isinstance(action, _WaitlistAction):
-            self.waitlists.put(action.key, Queue.from_snapshot(action.before))
-            return f"Undid the {action.label}."
-
         if isinstance(action, _CancelAction):
-            # Remove bookings made from the waitlist (newest first), restore the
-            # waitlist, then reactivate the cancelled booking.
-            i = len(action.served) - 1
-            while i >= 0:
-                self._index_remove(action.served[i])
-                self.records.pop()
-                i -= 1
-            if action.before is not None:
-                self.waitlists.put(action.key, Queue.from_snapshot(action.before))
             record = self.records[action.position]
             record.status = CONFIRMED
             self._index_insert(action.position)
@@ -673,25 +563,9 @@ class ReservationManager:
             self._index_remove(record.number - 1)
         return record
 
-    def import_waitlist_entry(self, entry):
-        key = self.day_key(entry.request.room, entry.request.date)
-        queue = self.waitlists.get(key)
-        if queue is None:
-            queue = Queue()
-            self.waitlists.put(key, queue)
-        queue.enqueue(entry)
-        if entry.entry_id >= self.next_entry_id:
-            self.next_entry_id = entry.entry_id + 1
-
     def to_state(self):
         """Everything worth saving, as plain data for the JSON file."""
-        waitlists = []
-        for room, date, queue in self.all_waitlists():
-            waitlists.append({"room": room, "date": date,
-                              "entries": [entry.to_dict() for entry in queue]})
         return {
-            "version": 1,
-            "next_entry_id": self.next_entry_id,
+            "version": 2,
             "reservations": [record.to_dict() for record in self.records],
-            "waitlists": waitlists,
         }

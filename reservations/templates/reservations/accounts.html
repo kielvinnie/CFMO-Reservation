@@ -7,7 +7,6 @@
   <div>
     <div class="eyebrow">Admin</div>
     <h1>Accounts</h1>
-    <p>Who can sign in to EagleSpace. Students book rooms and manage their own reservations; admins manage every reservation and account.</p>
   </div>
 </div>
 
@@ -49,7 +48,6 @@
         </table>
       </div>
     </div>
-    <div class="card__foot">Booking counts: one pass over the reservation array fills a hash table (username → counts), then each account is a single O(1) lookup.</div>
   </section>
 
   <section class="card">
@@ -71,7 +69,6 @@
         <button class="btn" type="submit">{% icon 'user' 16 %} Create account</button>
       </div>
     </form>
-    <div class="card__foot">Django stores a salted PBKDF2 hash of each password, never the password itself.</div>
   </section>
 </div>
 {% endblock %}

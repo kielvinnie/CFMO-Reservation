@@ -32,7 +32,7 @@ from core.manager import SORT_ORDERS, ReservationError
 from core.min_heap import MinHeap
 from core.models import CANCELLED, CONFIRMED
 from core.searching import linear_search
-from core.timeutil import CLOSING, OPENING, SLOT, clock, hhmm, nice_date, parse_date, span, to_minutes
+from core.timeutil import CLOSING, OPENING, SLOT, clock, hhmm, nice_date, parse_date, to_minutes
 from core.validation import earliest_bookable_date
 
 from . import services
@@ -139,8 +139,6 @@ def _admin_dashboard(request):
             "cancelled": cancelled,
             "room_count": len(m.rooms),
             "building_count": m.campus.vertex_count,
-            "waitlisted": m.waitlist_total(),
-            "waitlists": m.all_waitlists(),
             "earliest": earliest_bookable_date(today, m.holidays),
             "heap_info": m.metrics.upcoming,
         }
@@ -158,7 +156,6 @@ def _student_dashboard(request):
             "upcoming": upcoming,
             "upcoming_total": heap_info[0],
             "heap_info": heap_info,
-            "waiting": m.waitlist_requests_of(username),
             "confirmed": confirmed,
             "cancelled": cancelled,
             "room_count": len(m.rooms),
@@ -216,7 +213,6 @@ def room_schedule(request, code):
         day_iso = day.isoformat()
         bookings = m.day_schedule(room.code, day_iso)          # hash table lookup
         gaps = m.free_gaps(room.code, day_iso)
-        queue = m.waitlist(room.code, day_iso)
 
         # "Find the next free slot" uses binary search on the sorted day.
         finder = None
@@ -263,7 +259,6 @@ def room_schedule(request, code):
         "gaps": gaps,
         "blocks": blocks,
         "labels": labels,
-        "queue": queue,
         "finder": finder,
         "durations": DURATIONS,
         "after_options": [(hhmm(t), clock(t)) for t in range(OPENING, CLOSING, SLOT)],
@@ -308,11 +303,10 @@ def book(request):
 
 
 def _render_conflict(request, m, result):
-    """Screen 5 (conflict): the clash, the next free slot, nearby rooms, the waitlist."""
+    """Screen 5 (conflict): the clash, the next free slot in the same room, and nearby rooms."""
     req = result.request
     clash = result.conflict
     room = m.find_room(req.room, record=False)
-    queue = m.waitlist(req.room, req.date)
     alternatives = []
     for suggestion in result.alternatives:
         alternatives.append({"room": suggestion.room, "hops": suggestion.hops,
@@ -326,44 +320,13 @@ def _render_conflict(request, m, result):
         "room": room,
         "clash": clash,
         "clash_visible": can_see(request.user, clash),
-        "check": result.check,
         "same_day": same_day,
         "next_free_fields": _hidden_fields(req, start=hhmm(result.next_free[0]), end=hhmm(result.next_free[1]))
         if result.next_free else None,
         "alternatives": alternatives,
-        "waitlist_fields": _hidden_fields(req),
-        "waitlist_length": len(queue) if queue else 0,
         "edit_url": _book_url(**req.form_data()),
-        "log_n": max(1, math.ceil(math.log2(result.check.day_size + 1))),
     }
     return render(request, "reservations/booking_conflict.html", context, status=409)
-
-
-@login_required
-@require_POST
-def join_waitlist(request):
-    today = services.today()
-    with services.manager() as m:
-        rooms, buildings = m.all_rooms(), m.buildings()
-    form = ReservationForm(request.POST, rooms=rooms, buildings=buildings,
-                           requester=_locked_requester(request.user))
-    if not form.is_valid():
-        messages.error(request, "That request was incomplete, so it wasn't added to the waitlist.")
-        return redirect("book")
-    req = form.to_request(owner=request.user.username)
-    with services.manager() as m:
-        entry, errors = m.join_waitlist(req, today)
-        if entry is not None:
-            services.save()
-            position = len(m.waitlist(req.room, req.date))
-    if entry is None:
-        messages.error(request, " ".join(error.message for error in errors))
-        return redirect(_book_url(**req.form_data()))
-    messages.success(
-        request,
-        f"You're #{position} on the waitlist for {req.room} on {nice_date(req.date)}, "
-        f"{span(req.start, req.end)}. If the slot frees up, it is booked for you automatically.")
-    return redirect(reverse("room_schedule", kwargs={"code": req.room}) + "?" + urlencode({"date": req.date}))
 
 
 # ---------------------------------------------------------------------------
@@ -421,13 +384,12 @@ def reservation_detail(request, ref):
             return _not_yours(request, record)
         room = m.find_room(record.room, record=False)
         same_day = m.day_schedule(record.room, record.date)
-        queue = m.waitlist(record.room, record.date)
     try:
         created = datetime.datetime.fromisoformat(record.created_at) if record.created_at else None
     except ValueError:
         created = None
     return render(request, "reservations/reservation_detail.html", {
-        "r": record, "room": room, "same_day": same_day, "queue": queue, "index": record.number - 1,
+        "r": record, "room": room, "same_day": same_day,
         "day": parse_date(record.date), "created": created,
         "schedule_url": reverse("room_schedule", kwargs={"code": record.room}) + "?" + urlencode({"date": record.date}),
     })
@@ -444,19 +406,12 @@ def cancel(request, ref):
         if not can_see(request.user, record):
             return _not_yours(request, record)
         try:
-            record, served = m.cancel(ref, by=request.user.username)
+            record = m.cancel(ref, by=request.user.username)
         except ReservationError as error:
             messages.error(request, str(error))
             return redirect("reservation_detail", ref=record.ref)
         services.save()
     messages.success(request, f"Cancelled {record.ref}. The slot is free again.")
-    if is_admin(request.user):
-        for booking in served:
-            messages.info(request, f"Booked from the waitlist: {booking.ref} for {booking.requester}, "
-                                   f"{booking.time_range}.")
-    elif len(served):
-        messages.info(request, f"{len(served)} request{'s' if len(served) > 1 else ''} on the waitlist "
-                               "got the time you freed up.")
     return redirect("reservation_detail", ref=record.ref)
 
 
@@ -565,7 +520,6 @@ def under_the_hood(request):
             "sample_keys": sample_keys,
             "undo_items": [action.label for action in m.undo_stack][:8],
             "undo_size": len(m.undo_stack),
-            "waitlists": m.all_waitlists(),
             "heap_cells": heap_cells,
             "heap_size": len(heap),
             "tree": {"size": len(m.rooms), "height": m.rooms.height(),
