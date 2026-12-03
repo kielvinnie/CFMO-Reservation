@@ -31,6 +31,11 @@
       </div>
     </div>
     <div class="card__body">
+      {% if closed %}
+        <div class="alert alert--info" style="margin-bottom: 14px">{% icon 'alert' 18 %}
+          <span>This day is {{ closed }}. Rooms can't be booked on Sundays or holidays.</span>
+        </div>
+      {% endif %}
       <div class="row" style="justify-content: space-between; margin-bottom: 10px">
         <span class="muted" style="font-size: 13px">{{ bookings|length }} booking{{ bookings|pluralize }} · {{ gaps|length }} free stretch{{ gaps|pluralize:"es" }}</span>
         <div class="legend">{% if not is_admin %}<span><i class="l-mine"></i>Yours</span>{% endif %}<span><i class="l-booked"></i>{% if is_admin %}Booked{% else %}Reserved{% endif %}</span><span><i class="l-free"></i>Free — click to book</span></div>
@@ -93,8 +98,13 @@
               <a class="btn btn--sm" href="{{ finder.book_url }}">Book</a>
             {% else %}
               <span class="option__icon option__icon--amber">{% icon 'alert' 18 %}</span>
-              <div class="option__text"><strong>No free {{ finder.duration|duration }} slot after {{ finder.after|clock }}</strong>
-                <small>Try a shorter time or another day.</small></div>
+              {% if closed %}
+                <div class="option__text"><strong>No bookings on {{ closed }}</strong>
+                  <small>Pick another day.</small></div>
+              {% else %}
+                <div class="option__text"><strong>No free {{ finder.duration|duration }} slot after {{ finder.after|clock }}</strong>
+                  <small>Try a shorter time or another day.</small></div>
+              {% endif %}
             {% endif %}
           </div>
         {% endif %}

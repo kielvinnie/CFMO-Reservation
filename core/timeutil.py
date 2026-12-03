@@ -20,7 +20,10 @@ def to_minutes(value):
         return value.hour * 60 + value.minute
     text = str(value).strip()
     hours, minutes = text.split(":")[:2]
-    return int(hours) * 60 + int(minutes)
+    hours, minutes = int(hours), int(minutes)
+    if not (0 <= hours <= 23 and 0 <= minutes <= 59):
+        raise ValueError(f"{text} is not a time of day")
+    return hours * 60 + minutes
 
 
 def hhmm(minutes):

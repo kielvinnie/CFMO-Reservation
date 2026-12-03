@@ -37,7 +37,7 @@
       </dl>
 
       <div class="form-actions">
-        {% if r.is_active %}
+        {% if r.is_active and not ended %}
           <form method="post" action="{% url 'cancel' r.ref %}" data-confirm="Cancel {{ r.ref }}? The time slot will be free for others to book.">
             {% csrf_token %}
             <button class="btn btn--danger" type="submit">{% icon 'x' 16 %} Cancel reservation</button>

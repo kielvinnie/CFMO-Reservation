@@ -23,7 +23,7 @@ from django.http import HttpResponseServerError
 from django.shortcuts import redirect, render
 from django.template import loader
 from django.urls import reverse
-from django.utils.http import url_has_allowed_host_and_scheme, urlencode
+from django.utils.http import urlencode
 from django.views.decorators.http import require_POST
 
 from core.counter import OpCounter
@@ -33,7 +33,7 @@ from core.models import CANCELLED, CONFIRMED
 from core.searching import linear_search
 from core.sorting import merge_sort
 from core.timeutil import CLOSING, OPENING, SLOT, clock, hhmm, nice_date, parse_date, to_minutes
-from core.validation import earliest_bookable_date
+from core.validation import closed_reason, earliest_bookable_date
 
 from . import services
 from .forms import AccountForm, ReservationForm
@@ -56,10 +56,16 @@ def _not_yours(request, record):
 
 
 def _parse_day(text, fallback):
+    """A date from the address bar, or ``fallback`` if it's missing, invalid or absurd.
+
+    Years outside 2000-2100 are refused so "previous day" / "next day" can
+    never step past the calendar's limits (year 1 or 9999).
+    """
     try:
-        return parse_date(text) if text else fallback
+        day = parse_date(text) if text else fallback
     except ValueError:
         return fallback
+    return day if 2000 <= day.year <= 2100 else fallback
 
 
 def _int(text, default=0):
@@ -80,6 +86,12 @@ def _hidden_fields(request_obj, **overrides):
     data = request_obj.form_data()
     data.update(overrides)
     return list(data.items())
+
+
+def _has_ended(record):
+    """True once a booking's end time has passed (it can't be cancelled then)."""
+    today = services.today().isoformat()
+    return record.date < today or (record.date == today and record.end <= services.now_minutes())
 
 
 def _locked_requester(user):
@@ -208,7 +220,8 @@ def room_schedule(request, code):
         day = _parse_day(request.GET.get("date"), today)
         day_iso = day.isoformat()
         bookings = m.day_schedule(room.code, day_iso)          # hash table lookup
-        gaps = m.free_gaps(room.code, day_iso)
+        closed = closed_reason(day, m.holidays)                # "Sunday", "a holiday" or ""
+        gaps = DynamicArray() if closed else m.free_gaps(room.code, day_iso)
 
         # "Find the next free slot" walks the sorted day from the front.
         finder = None
@@ -218,8 +231,9 @@ def room_schedule(request, code):
                 after = to_minutes(request.GET.get("after") or "07:30")
             except ValueError:
                 after = OPENING
+            after = -(-after // SLOT) * SLOT          # round up to a half hour, so the slot found is bookable
             counter = OpCounter()
-            slot = m.next_free_slot(room.code, day_iso, duration, after, counter)
+            slot = None if closed else m.next_free_slot(room.code, day_iso, duration, after, counter)
             finder = {"duration": duration, "after": after, "slot": slot, "comparisons": counter.count,
                       "k": len(bookings),
                       "book_url": _book_url(room=room.code, date=day_iso, start=hhmm(slot[0]),
@@ -251,6 +265,7 @@ def room_schedule(request, code):
         "prev_day": (day - one_day).isoformat(),
         "next_day": (day + one_day).isoformat(),
         "is_today": day == today,
+        "closed": closed,
         "bookings": bookings,
         "gaps": gaps,
         "blocks": blocks,
@@ -258,7 +273,7 @@ def room_schedule(request, code):
         "finder": finder,
         "durations": DURATIONS,
         "after_options": [(hhmm(t), clock(t)) for t in range(OPENING, CLOSING, SLOT)],
-        "book_url": _book_url(room=room.code, date=day_iso),
+        "book_url": _book_url(room=room.code, date="" if closed else day_iso),
     }
     return render(request, "reservations/room_schedule.html", context)
 
@@ -299,7 +314,7 @@ def book(request):
 
 
 def _render_conflict(request, m, result):
-    """Screen 5 (conflict): the clash, the next free slot in the same room, and nearby rooms."""
+    """Screen 5 (conflict): the clash, the next free slot in the same room, and other free rooms."""
     req = result.request
     clash = result.conflict
     room = m.find_room(req.room, record=False)
@@ -385,7 +400,7 @@ def reservation_detail(request, ref):
     except ValueError:
         created = None
     return render(request, "reservations/reservation_detail.html", {
-        "r": record, "room": room, "same_day": same_day,
+        "r": record, "room": room, "same_day": same_day, "ended": _has_ended(record),
         "day": parse_date(record.date), "created": created,
         "schedule_url": reverse("room_schedule", kwargs={"code": record.room}) + "?" + urlencode({"date": record.date}),
     })
@@ -401,6 +416,9 @@ def cancel(request, ref):
             return redirect("search")
         if not can_see(request.user, record):
             return _not_yours(request, record)
+        if record.is_active and _has_ended(record):
+            messages.error(request, f"{record.ref} has already happened, so it can't be cancelled.")
+            return redirect("reservation_detail", ref=record.ref)
         try:
             record = m.cancel(ref)
         except ReservationError as error:

@@ -1,6 +1,5 @@
 """Tests for the hand-written data structures."""
 
-import random
 import unittest
 
 from core.dynamic_array import DynamicArray
@@ -70,6 +69,24 @@ class HashTableTests(unittest.TestCase):
         self.assertIsNone(table.get("key7"))
         self.assertEqual(table.get("key8"), 8)
 
+    def test_collisions_are_chained_in_a_linked_list(self):
+        table = HashTable(capacity=1)                       # every key shares bucket 0
+        table.MAX_LOAD_FACTOR = 1000
+        for key in ("a", "b", "c"):
+            table.put(key, key.upper())
+        first = table._buckets[0]
+        self.assertEqual((first.key, first.next.key, first.next.next.key), ("c", "b", "a"))   # newest first
+        self.assertIsNone(first.next.next.next)
+        # Remove the middle, the first and the last node of the chain.
+        for key, left in (("b", ["c", "a"]), ("c", ["a"]), ("a", [])):
+            self.assertTrue(table.remove(key))
+            chain, node = [], table._buckets[0]
+            while node is not None:
+                chain.append(node.key)
+                node = node.next
+            self.assertEqual(chain, left)
+        self.assertEqual(table.used_buckets(), 0)
+
     def test_resizes_when_more_than_three_quarters_full(self):
         table = HashTable(capacity=4)
         for i in range(4):
@@ -85,7 +102,7 @@ class HashTableTests(unittest.TestCase):
 
 
 class GraphTests(unittest.TestCase):
-    def test_bfs_visits_nearest_first(self):
+    def test_bfs_visits_buildings_in_order_of_hops(self):
         graph = Graph()
         for u, v in [("A", "B"), ("A", "C"), ("B", "D"), ("C", "D"), ("D", "E")]:
             graph.add_edge(u, v)

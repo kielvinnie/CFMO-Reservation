@@ -1,10 +1,15 @@
 """
-Campus graph and breadth-first search (used for the "nearest free room").
+Campus graph and breadth-first search (an addition beyond the proposal).
 
 Vertices are buildings; an edge joins two buildings that are next to each
-other. When a request conflicts, breadth-first search visits buildings in
-order of how many buildings away they are, so EagleSpace suggests a free room
-in the same building first, then the neighbouring buildings, and so on.
+other. When a request conflicts, breadth-first search lists buildings in
+order of building hops: how many edges away they are from the requested
+room's building (same building = 0, a neighbour = 1, and so on).
+
+Hops are not metres or walking time. Every edge counts the same, and the
+distances stored in data/buildings.json are not used, so a 1-hop building may
+be farther on foot than a 2-hop one. EagleSpace describes the results as
+"ordered by building hops", not "closest".
 
 The graph is built only from the proposal structures: a HashTable maps each
 building to a DynamicArray of its neighbours (an adjacency list), and BFS

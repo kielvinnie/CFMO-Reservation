@@ -43,7 +43,7 @@ class Command(BaseCommand):
         self.stdout.write(f"  1. Sign in as andrew. Book CTC 102 on {nice_date(demo_day)} from 2:00 to 3:00 PM.")
         if clash:
             self.stdout.write(f"     It clashes with {clash.ref} ({span(clash.start, clash.end)}); "
-                              "EagleSpace offers 2:30-3:30 PM and nearby rooms.")
+                              "EagleSpace offers 2:30-3:30 PM and other free rooms.")
         self.stdout.write("  2. Book the offered 2:30-3:30 PM slot instead.")
         if clash:
             self.stdout.write(f"  3. Sign out, sign in as admin1 and cancel {clash.ref}. Its slot is free again.")

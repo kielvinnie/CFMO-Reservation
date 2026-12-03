@@ -89,7 +89,49 @@ class SuggestionTests(unittest.TestCase):
         result = m.book(request(start="14:00", end="15:00"), TODAY)
         self.assertEqual(result.next_free, (to_minutes("14:30"), to_minutes("15:30")))
 
-    def test_alternatives_are_nearest_first_and_fit_the_group(self):
+    def test_suggested_slot_obeys_the_co_curricular_hour(self):
+        # Tuesday, December 8: 4:00-5:00 PM is taken and a class asks for it.
+        # 5:00-6:30 PM is the co-curricular hour, so the first slot a class can
+        # use is 6:30-7:30 PM, and booking it must succeed.
+        m = small_campus(enforce_lead_time=False)
+        tuesday = "2026-12-08"
+        book(m, date=tuesday, start="16:00", end="17:00")
+        result = m.book(request(date=tuesday, start="16:00", end="17:00", purpose="Class"), TODAY)
+        self.assertEqual(result.next_free, (to_minutes("18:30"), to_minutes("19:30")))
+        start, end = result.next_free
+        self.assertEqual(m.book(request(date=tuesday, start=hhmm(start), end=hhmm(end), purpose="Class"),
+                                TODAY).status, "confirmed")
+        # A meeting (not a class) may use 5:00 PM.
+        result = m.book(request(date=tuesday, start="16:00", end="17:00"), TODAY)
+        self.assertEqual(result.next_free, (to_minutes("17:00"), to_minutes("18:00")))
+
+    def test_every_suggestion_can_actually_be_booked(self):
+        rng = random.Random(8)
+        purposes = ("Class", "Meeting / General Assembly")
+        for _ in range(150):
+            m = small_campus(enforce_lead_time=False)
+            for _ in range(rng.randint(3, 12)):
+                start = rng.randrange(450, 1200, 30)
+                m.book(request(date="2026-12-08", start=hhmm(start), end=hhmm(start + rng.choice((30, 60, 90))),
+                               room=rng.choice(("CTC 102", "CTC 103"))), TODAY)
+            start = rng.randrange(450, 1200, 30)
+            wanted = request(date="2026-12-08", start=hhmm(start), end=hhmm(start + 60), room="CTC 102",
+                             participants=rng.choice((10, 30, 70)), purpose=rng.choice(purposes))
+            result = m.book(wanted, TODAY)
+            if result.status != "conflict":
+                continue
+            offers = []
+            if result.next_free:
+                offers.append(("CTC 102", result.next_free))
+            offers += [(s.room.code, (wanted.start, wanted.end)) for s in result.alternatives]
+            for room, (s, e) in offers:
+                try_it = request(date="2026-12-08", start=hhmm(s), end=hhmm(e), room=room,
+                                 participants=wanted.participants, purpose=wanted.purpose)
+                with self.subTest(room=room, start=hhmm(s)):
+                    self.assertEqual(m.book(try_it, TODAY).status, "confirmed")
+                m.cancel(m.records[len(m.records) - 1].ref)       # undo, so the next offer is tested alone
+
+    def test_alternatives_are_fewest_hops_first_and_fit_the_group(self):
         m = small_campus()
         book(m, start="13:30", end="14:30", participants=40)
         result = m.book(request(start="13:30", end="14:30", participants=40), TODAY)
@@ -98,7 +140,7 @@ class SuggestionTests(unittest.TestCase):
         self.assertNotIn("SOM 104", codes)              # only holds 22
         self.assertNotIn("SOM 111", codes)              # special hall: 40 < two-thirds of 98
         hops = [s.hops for s in result.alternatives]
-        self.assertTrue(all(hops[i] <= hops[i + 1] for i in range(len(hops) - 1)))   # nearest first
+        self.assertTrue(all(hops[i] <= hops[i + 1] for i in range(len(hops) - 1)))   # fewest hops first
 
     def test_no_alternatives_when_everything_is_booked(self):
         m = small_campus()
@@ -146,6 +188,13 @@ class ValidationTests(unittest.TestCase):
         self.assertEqual(self.m.book(request(date="2026-12-01"), wednesday).status, "confirmed")
         self.assertEqual(self.fields_with_errors(today=wednesday, date="2026-11-30"), {"date"})
 
+    def test_no_bookings_on_sundays_or_holidays(self):
+        self.assertEqual(self.fields_with_errors(date="2026-11-29"), {"date"})          # Sunday
+        self.assertEqual(self.fields_with_errors(date="2026-11-30"), {"date"})          # Bonifacio Day
+        self.assertEqual(self.m.book(request(date="2026-11-28"), TODAY).status, "confirmed")   # Saturday is fine
+        relaxed = small_campus(enforce_lead_time=False)                                # even with the lead time off
+        self.assertEqual(relaxed.book(request(date="2026-11-29"), TODAY).status, "invalid")
+
     def test_at_most_one_month_ahead(self):
         self.assertEqual(self.fields_with_errors(date="2026-12-19"), {"date"})
 
@@ -180,8 +229,14 @@ class CancelTests(unittest.TestCase):
         with self.assertRaises(ReservationError):
             self.m.cancel(self.first.ref)
 
+    def test_reference_numbers(self):
+        for text in ("ES-0001", "es1", "ES1", "1", " ES-0001 "):
+            self.assertIs(self.m.get(text), self.first, text)
+        for text in ("-1", "ES--1", "0", "ES-0000", "ES-9999", "abc", "1.5", ""):
+            self.assertIsNone(self.m.get(text), text)
 
-class SearchSortAndHeapTests(unittest.TestCase):
+
+class SearchAndSortTests(unittest.TestCase):
     def setUp(self):
         self.m = small_campus()
         book(self.m, room="CTC 102", date="2026-11-26", start="09:00", end="10:00", requester="Ana", participants=10)
@@ -290,7 +345,7 @@ class StorageTests(unittest.TestCase):
 
     def test_every_building_is_reachable_by_bfs(self):
         """With the real data, BFS from any building reaches every other one,
-        so "free rooms nearby" can always look across the whole campus."""
+        so the search for other free rooms can always look across the whole campus."""
         m, _ = storage.build_manager(self.folder)
         total = m.campus.vertex_count
         for code in m.buildings():
@@ -316,6 +371,24 @@ class StorageTests(unittest.TestCase):
         self.assertEqual(len(m.records), 0)
         self.assertEqual(len(warnings), 1)
         self.assertTrue(os.path.exists(os.path.join(self.folder, "reservations.broken.json")))
+
+    def test_wrongly_shaped_file_starts_empty_with_warning(self):
+        with open(os.path.join(self.folder, "reservations.json"), "w") as handle:
+            json.dump({"reservations": 5}, handle)
+        m, warnings = storage.build_manager(self.folder)
+        self.assertEqual(len(m.records), 0)
+        self.assertEqual(len(warnings), 1)
+
+    def test_impossible_bookings_in_the_file_are_skipped(self):
+        good = {"room": "CTC 102", "date": DAY, "start": "09:00", "end": "10:00", "requester": "Ana",
+                "participants": 20, "purpose": "Class", "status": "confirmed"}
+        state = {"reservations": [good, dict(good, start="25:00"), dict(good, start="11:00", end="10:00"),
+                                  dict(good, start="12:00", end="13:00", status="maybe")]}
+        with open(os.path.join(self.folder, "reservations.json"), "w") as handle:
+            json.dump(state, handle)
+        m, warnings = storage.build_manager(self.folder)
+        self.assertEqual(len(m.records), 1)
+        self.assertEqual(len(warnings), 3)
 
     def test_saved_file_is_valid_json(self):
         m, _ = storage.build_manager(self.folder)

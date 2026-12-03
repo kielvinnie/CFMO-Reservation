@@ -121,6 +121,12 @@ class TimeTests(unittest.TestCase):
         self.assertEqual(span(810, 870), "1:30–2:30 PM")
         self.assertEqual(span(660, 750), "11:00 AM–12:30 PM")
 
+    def test_impossible_times_are_refused(self):
+        self.assertEqual(to_minutes("23:59"), 1439)
+        for text in ("25:00", "12:60", "-1:00", "noon"):
+            with self.assertRaises(ValueError, msg=text):
+                to_minutes(text)
+
 
 if __name__ == "__main__":
     unittest.main()

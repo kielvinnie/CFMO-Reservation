@@ -23,7 +23,7 @@
           <div class="option">
             <span class="option__icon option__icon--green">{% icon 'clock' 18 %}</span>
             <div class="option__text"><strong>Same room, {{ result.next_free|timespan }}</strong>
-              <small>The next free slot of the same length in {{ req.room }}.</small></div>
+              <small>The next free slot of the same length in {{ req.room }} that meets every booking rule.</small></div>
             <form method="post" action="{% url 'book' %}">{% csrf_token %}
               {% for name, value in next_free_fields %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
               <button class="btn btn--sm" type="submit">Book this time</button>
@@ -36,7 +36,7 @@
             <span class="option__icon">{% icon 'door' 18 %}</span>
             <div class="option__text"><strong>{{ alt.room.label }}, same time</strong>
               <small>{{ alt.room.building }} · {{ alt.room.capacity }} seats ·
-                {% if alt.hops == 0 %}same building{% elif alt.hops == 1 %}next building{% else %}{{ alt.hops }} buildings away{% endif %}</small></div>
+                {% if alt.hops == 0 %}same building{% elif alt.hops == 1 %}a neighbouring building (1 hop){% else %}{{ alt.hops }} building hops away{% endif %}</small></div>
             <form method="post" action="{% url 'book' %}">{% csrf_token %}
               {% for name, value in alt.fields %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
               <button class="btn btn--secondary btn--sm" type="submit">Book this room</button>
@@ -47,7 +47,7 @@
         <div class="row" style="margin-top: 16px">
           <a class="btn btn--ghost btn--sm" href="{{ edit_url }}">{% icon 'arrow-left' 15 %} Change the request</a>
         </div>
-        {% if not alternatives %}<p class="muted" style="font-size: 13px; margin-top: 8px">No other room with {{ req.participants }} seats is free at that time.</p>{% endif %}
+        {% if not alternatives %}<p class="muted" style="font-size: 13px; margin-top: 8px">No other room that fits {{ req.participants }} people and meets the booking rules is free at that time.</p>{% endif %}
       </div>
     </section>
   </div>

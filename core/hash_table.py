@@ -5,27 +5,29 @@ EagleSpace's main index uses the key "ROOM|DATE" (for example
 "CTC 102|2026-12-03"). The value is that room's bookings for that day, so the
 conflict check only has to look at k bookings instead of all n records.
 
-Collisions are handled by chaining: every bucket holds a chain of entries,
-and each chain is a DynamicArray (proposal data structure #1). When the table
-gets more than 75% full it doubles its bucket count and re-inserts every
-entry (rehashing).
+Collisions are handled by chaining through linked lists, as in the proposal:
+every bucket points to the first node of a singly linked list, and each node
+holds one key, its value and a link to the next node. When the table gets
+more than 75% full it doubles its bucket count and re-inserts every entry
+(rehashing).
 """
 
 from .dynamic_array import DynamicArray
 
 
-class _Entry:
-    """A key-value pair stored inside a bucket's chain."""
+class _Node:
+    """One link in a bucket's chain: a key, its value, and the next node (or None)."""
 
-    __slots__ = ("key", "value")
+    __slots__ = ("key", "value", "next")
 
-    def __init__(self, key, value):
+    def __init__(self, key, value, next_node=None):
         self.key = key
         self.value = value
+        self.next = next_node
 
 
 class HashTable:
-    """String-keyed hash table using separate chaining.
+    """String-keyed hash table using separate chaining with linked lists.
 
     Time complexity (n entries, m buckets, load factor a = n / m):
         put / get / remove ....... O(1) on average (O(1 + a)); O(n) worst case
@@ -41,7 +43,7 @@ class HashTable:
         if capacity < 1:
             raise ValueError("capacity must be at least 1")
         self._capacity = capacity
-        self._buckets = [None] * capacity   # raw block; each slot is None or a DynamicArray chain
+        self._buckets = [None] * capacity   # raw block; each slot is None or the first node of a chain
         self._size = 0
         self.resize_count = 0
         self.last_probes = 0                # entries compared during the last lookup
@@ -77,27 +79,30 @@ class HashTable:
         return self._size / self._capacity
 
     def _find_entry(self, key):
-        """Return the entry for ``key`` or None, counting probes. O(1 + chain length)."""
+        """Walk the bucket's chain to the node for ``key`` (or None), counting probes.
+
+        O(1 + chain length).
+        """
         self.last_probes = 0
-        chain = self._buckets[self._bucket_index(key)]
-        if chain is None:
-            return None
-        for entry in chain:
+        node = self._buckets[self._bucket_index(key)]
+        while node is not None:
             self.last_probes += 1
-            if entry.key == key:
-                return entry
+            if node.key == key:
+                return node
+            node = node.next
         return None
 
     def put(self, key, value):
-        """Insert or replace the value stored under ``key``. O(1) average."""
-        entry = self._find_entry(key)
-        if entry is not None:
-            entry.value = value
+        """Insert or replace the value stored under ``key``. O(1) average.
+
+        A new key becomes the first node of its bucket's chain (O(1)).
+        """
+        node = self._find_entry(key)
+        if node is not None:
+            node.value = value
             return
         index = self._bucket_index(key)
-        if self._buckets[index] is None:
-            self._buckets[index] = DynamicArray()
-        self._buckets[index].append(_Entry(key, value))
+        self._buckets[index] = _Node(key, value, self._buckets[index])
         self._size += 1
         if self.load_factor > self.MAX_LOAD_FACTOR:
             self._resize(2 * self._capacity)
@@ -114,49 +119,45 @@ class HashTable:
         return self.contains(key)
 
     def remove(self, key):
-        """Delete ``key``. Returns True if it was present. O(1) average."""
+        """Delete ``key``. Returns True if it was present. O(1) average.
+
+        Walks the chain keeping the previous node, then links around the
+        node being removed.
+        """
         index = self._bucket_index(key)
-        chain = self._buckets[index]
-        if chain is None:
+        previous, node = None, self._buckets[index]
+        while node is not None and node.key != key:
+            previous, node = node, node.next
+        if node is None:
             return False
-        position = -1
-        for i in range(len(chain)):           # linear search along the chain
-            if chain[i].key == key:
-                position = i
-                break
-        if position == -1:
-            return False
-        chain.remove_at(position)
-        if chain.is_empty():
-            self._buckets[index] = None
+        if previous is None:
+            self._buckets[index] = node.next      # removing the first node
+        else:
+            previous.next = node.next
         self._size -= 1
         return True
 
     def _resize(self, new_capacity):
-        """Move every entry into a table with ``new_capacity`` buckets. O(n + m)."""
+        """Move every node into a table with ``new_capacity`` buckets. O(n + m)."""
         old_buckets = self._buckets
         self._capacity = new_capacity
         self._buckets = [None] * new_capacity
-        self._size = 0
-        for chain in old_buckets:
-            if chain is None:
-                continue
-            for entry in chain:
-                index = self._bucket_index(entry.key)
-                if self._buckets[index] is None:
-                    self._buckets[index] = DynamicArray()
-                self._buckets[index].append(entry)
-                self._size += 1
+        for node in old_buckets:
+            while node is not None:
+                following = node.next
+                index = self._bucket_index(node.key)
+                node.next = self._buckets[index]  # relink at the front of its new chain
+                self._buckets[index] = node
+                node = following
         self.resize_count += 1
 
     # --------------------------------------------------------- iteration
     def items(self):
-        """Yield (key, value) pairs in bucket order. O(n + m)."""
-        for chain in self._buckets:
-            if chain is None:
-                continue
-            for entry in chain:
-                yield entry.key, entry.value
+        """Yield (key, value) pairs, bucket by bucket along each chain. O(n + m)."""
+        for node in self._buckets:
+            while node is not None:
+                yield node.key, node.value
+                node = node.next
 
     def keys(self):
         for key, _ in self.items():
@@ -170,8 +171,12 @@ class HashTable:
     def bucket_lengths(self):
         """Return a DynamicArray with the chain length of every bucket. O(n + m)."""
         lengths = DynamicArray(self._capacity)
-        for chain in self._buckets:
-            lengths.append(0 if chain is None else len(chain))
+        for node in self._buckets:
+            length = 0
+            while node is not None:
+                length += 1
+                node = node.next
+            lengths.append(length)
         return lengths
 
     def longest_chain(self):
@@ -183,8 +188,8 @@ class HashTable:
 
     def used_buckets(self):
         used = 0
-        for chain in self._buckets:
-            if chain is not None:
+        for node in self._buckets:
+            if node is not None:
                 used += 1
         return used
 

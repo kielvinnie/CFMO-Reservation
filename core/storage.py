@@ -15,9 +15,9 @@ import os
 import tempfile
 
 from .dynamic_array import DynamicArray
-from .manager import ReservationManager
 from .hash_table import HashTable
-from .models import Building, Reservation, Room
+from .manager import ReservationManager
+from .models import CANCELLED, CONFIRMED, Building, Reservation, Room
 
 ROOMS_FILE = "rooms.json"
 BUILDINGS_FILE = "buildings.json"
@@ -100,6 +100,12 @@ def build_manager(data_dir, **options):
                         "The unreadable file was kept as reservations.broken.json.")
         state = None
 
+    if state and not (isinstance(state, dict) and isinstance(state.get("reservations", []), list)):
+        broken = os.path.join(data_dir, "reservations.broken.json")
+        os.replace(path, broken)
+        warnings.append("reservations.json isn't laid out as EagleSpace expects, so EagleSpace started empty. "
+                        "The file was kept as reservations.broken.json.")
+        state = None
     if state:
         load_state(manager, state, warnings)
     return manager, warnings
@@ -112,8 +118,14 @@ def load_state(manager, state, warnings=None):
     for item in state.get("reservations", []):
         try:
             record = Reservation.from_dict(item, number=len(manager.records) + 1)
-        except (KeyError, ValueError, TypeError) as error:
+        except (KeyError, ValueError, TypeError, AttributeError) as error:
             warnings.append(f"Skipped an unreadable reservation ({error}).")
+            continue
+        if record.end <= record.start:
+            warnings.append(f"Skipped {record.ref}: it ends before it starts.")
+            continue
+        if record.status not in (CONFIRMED, CANCELLED):
+            warnings.append(f"Skipped {record.ref}: unknown status “{record.status}”.")
             continue
         if manager.find_room(record.room, record=False) is None:
             warnings.append(f"{record.ref} uses an unknown room, {record.room}.")
@@ -123,4 +135,5 @@ def load_state(manager, state, warnings=None):
 
 
 def save_manager(manager, data_dir):
+    """Write every reservation to reservations.json. O(n) for n reservations."""
     write_json_atomic(os.path.join(data_dir, RESERVATIONS_FILE), manager.to_state())

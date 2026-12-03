@@ -84,12 +84,12 @@
       <div class="row" style="margin-top: 12px">
         {% for s in sample_keys %}<span class="code-chip" title="bucket {{ s.bucket }}">{{ s.key }} → {{ s.k }}</span>{% endfor %}
       </div>
-      <p class="muted" style="font-size: 13px; margin-top: 12px">Collisions share a bucket in a chain (a small dynamic array). Room lookups use a second table of {{ rooms_table.size }} rooms in {{ rooms_table.buckets }} buckets (load {{ rooms_table.load }}, longest chain {{ rooms_table.longest }}). The table doubles when it's more than 75% full ({{ table.resizes }} time{{ table.resizes|pluralize }} so far).</p>
+      <p class="muted" style="font-size: 13px; margin-top: 12px">Collisions share a bucket in a linked list (each entry links to the next). Room lookups use a second table of {{ rooms_table.size }} rooms in {{ rooms_table.buckets }} buckets (load {{ rooms_table.load }}, longest chain {{ rooms_table.longest }}). The table doubles when it's more than 75% full ({{ table.resizes }} time{{ table.resizes|pluralize }} so far).</p>
     </div>
   </section>
 </div>
 
-<div class="section-title"><h2>Campus graph</h2><span class="badge">Free rooms nearby</span></div>
+<div class="section-title"><h2>Campus graph</h2><span class="badge">Added beyond the proposal</span></div>
 <div class="grid grid--2">
   <section class="card" style="grid-column: 1 / -1">
     <div class="card__head">
@@ -102,7 +102,7 @@
       </form>
     </div>
     <div class="card__body">
-      <div class="label" style="margin-bottom: 8px">Visiting order from {{ start_building }} (number = buildings away)</div>
+      <div class="label" style="margin-bottom: 8px">Visiting order from {{ start_building }} (number = building hops)</div>
       <div class="hops">
         {% for building, hops in bfs %}<span data-hops="{{ hops }}">{{ building }} · {{ hops }}</span>{% endfor %}
       </div>
@@ -110,7 +110,7 @@
       <div class="graph-list">
         {% for node in graph %}<div><b>{{ node.name }}</b><span class="muted">{% for n in node.neighbours %}{{ n }}{% if not forloop.last %}, {% endif %}{% empty %}—{% endfor %}</span></div>{% endfor %}
       </div>
-      <p class="muted" style="font-size: 13px; margin-top: 12px">When a room is taken, EagleSpace walks this graph in this order to suggest a free room in the nearest building. BFS is O(V + E). Links are approximate; edit data/buildings.json to match the campus map.</p>
+      <p class="muted" style="font-size: 13px; margin-top: 12px">When a room is taken, EagleSpace walks this graph in this order to suggest other free rooms: same building first (0 hops), then neighbours (1 hop), and so on. Hops count links, not metres, so a 1-hop building isn't always the shortest walk. BFS is O(V + E); checking each room it passes for rules and clashes adds O(r · k). Links are approximate; edit data/buildings.json to match the campus map.</p>
     </div>
   </section>
 </div>
@@ -121,14 +121,15 @@
     <table class="table table--compact">
       <thead><tr><th>Structure or algorithm</th><th>Used for</th><th>Time</th><th>Space</th></tr></thead>
       <tbody>
-        <tr><td>Dynamic array</td><td>All reservation records; each room's day; hash chains; BFS frontier</td><td><span class="bigO">O(1)</span> index, <span class="bigO">O(1)*</span> append</td><td><span class="bigO">O(n)</span></td></tr>
-        <tr><td>Hash table (chaining)</td><td>Room + date → day's bookings; room code → room</td><td><span class="bigO">O(1)</span> average, <span class="bigO">O(n)</span> worst</td><td><span class="bigO">O(n + m)</span></td></tr>
+        <tr><td>Dynamic array</td><td>All reservation records; each room's day; BFS frontier</td><td><span class="bigO">O(1)</span> index, <span class="bigO">O(1)*</span> append (<span class="bigO">O(n)</span> on a resize)</td><td><span class="bigO">O(n)</span></td></tr>
+        <tr><td>Hash table (chaining with linked lists)</td><td>Room + date → day's bookings; room code → room</td><td><span class="bigO">O(1)</span> average, <span class="bigO">O(n)</span> worst</td><td><span class="bigO">O(n + buckets)</span></td></tr>
         <tr><td>Linear search</td><td>Search; conflict check over k; room filters; next free slot</td><td><span class="bigO">O(n)</span> / <span class="bigO">O(k)</span></td><td><span class="bigO">O(1)</span></td></tr>
-        <tr><td>Merge sort</td><td>Every ordered list: time, room, participants, upcoming, each day</td><td><span class="bigO">O(n log n)</span></td><td><span class="bigO">O(n)</span></td></tr>
-        <tr><td>Graph + BFS</td><td>Nearest free room</td><td><span class="bigO">O(V + E)</span></td><td><span class="bigO">O(V + E)</span></td></tr>
+        <tr><td>Merge sort</td><td>Every ordered list: time, room, participants, upcoming, each day</td><td><span class="bigO">O(m log m)</span> for m records</td><td><span class="bigO">O(m)</span></td></tr>
+        <tr><td>Graph + BFS</td><td>Other free rooms, by building hops</td><td><span class="bigO">O(V + E)</span> BFS, plus <span class="bigO">O(r · k)</span> to check r rooms</td><td><span class="bigO">O(V + E)</span></td></tr>
+        <tr><td>Adding a booking</td><td>Append + index update (merge sort of the room's day)</td><td><span class="bigO">O(k log k)</span>, plus <span class="bigO">O(n)</span> to save</td><td><span class="bigO">O(n)</span></td></tr>
       </tbody>
     </table>
   </div>
-  <div class="card__foot">n = reservations, k = bookings in one room on one day, m = hash buckets, V/E = buildings/links. * amortised.</div>
+  <div class="card__foot">n = reservations, k = bookings in one room on one day, m = records being sorted, r = rooms checked, V/E = buildings/links. * amortised.</div>
 </section>
 {% endblock %}

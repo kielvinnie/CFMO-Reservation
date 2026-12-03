@@ -4,7 +4,8 @@ MSYS 30 final project by Kiel Vinnie Tan Bejasa and Andrew Gabriel Zapico.
 
 EagleSpace takes room reservations for the Loyola Schools, checks them against the CFMO booking rules,
 and refuses any booking that overlaps another one in the same room. When a slot is taken it offers
-the next free time in the same room or free rooms in the nearest buildings.
+the next free time in the same room or other free rooms, ordered by building hops. Every suggestion passes
+the same booking rules as a new booking.
 
 There are two kinds of accounts. **Students** book rooms and manage their own reservations; other
 people's bookings show up only as "Reserved". **Admins** (the CFMO office) see every reservation, book
@@ -72,7 +73,7 @@ This replaces the reservations with fresh sample bookings around today's date an
 1. Sign in as **andrew** (student). His dashboard shows his own bookings; on the CTC 102 schedule other
    people's bookings say only "Reserved".
 2. Book **CTC 102** on the first bookable day, **2:00–3:00 PM**. It clashes with the 1:30–2:30 PM booking,
-   and EagleSpace offers **2:30–3:30 PM** (the example from our proposal) plus free rooms nearby.
+   and EagleSpace offers **2:30–3:30 PM** (the example from our proposal) plus other free rooms.
 3. Sign out and sign in as **admin1**. Open the 1:30 PM booking and cancel it: the slot is free again,
    so andrew's 2:00–3:00 PM request now goes through.
 4. Open **Map**: pick PLDT-CTC Building to drop a pin on it and see its rooms, then get walking
@@ -88,7 +89,7 @@ To freeze the date for a repeatable demo, set `EAGLESPACE_TODAY = '2026-12-01'` 
 python manage.py test
 ```
 
-Runs all 91 tests: 57 for the core (`tests/`) and 34 for the screens, sign-in and permissions
+Runs all 104 tests: 65 for the core (`tests/`) and 39 for the screens, links, sign-in and permissions
 (`reservations/tests.py`).
 The **Testing** panel in VS Code (beaker icon) runs the core tests on their own.
 
@@ -115,7 +116,7 @@ CFMO Reservation/
 │   ├── hash_table.py       HashTable: "ROOM|DATE" → that day's bookings      (proposal)
 │   ├── searching.py        linear search                                     (proposal)
 │   ├── sorting.py          merge sort                                        (proposal)
-│   ├── graph.py            Graph + BFS: nearest building with a free room
+│   ├── graph.py            Graph + BFS: other free rooms, by building hops (added)
 │   ├── validation.py       CFMO booking rules
 │   ├── manager.py          ReservationManager: ties everything together
 │   ├── models.py           Room, BookingRequest, Reservation
@@ -136,15 +137,35 @@ CFMO Reservation/
 
 | What | File | Used for | Time |
 |---|---|---|---|
-| Dynamic array **(proposal)** | `core/dynamic_array.py` | Every reservation (ES-0007 is index 6); each room's bookings for a day; the hash table's chains; the BFS frontier | O(1) index, O(1) amortised append |
-| Hash table, chaining **(proposal)** | `core/hash_table.py` | Room + date → that day's bookings; room code → room; username → booking counts (Accounts page); the graph's adjacency list | O(1) average |
+| Dynamic array **(proposal)** | `core/dynamic_array.py` | Every reservation (ES-0007 is index 6); each room's bookings for a day; the BFS frontier | O(1) index; O(1) amortised append, O(n) on a resize |
+| Hash table, chaining through linked lists **(proposal)** | `core/hash_table.py` | Room + date → that day's bookings; room code → room; username → booking counts (Accounts page); the graph's adjacency list | O(1) average, O(n) worst |
 | Linear search **(proposal)** | `core/searching.py` | Search by room/date/requester; conflict check over k bookings; room filters; next free slot | O(n) / O(k) |
-| Merge sort **(proposal)** | `core/sorting.py` | Every ordered list: by date/time, room or participants; each room's day; the next five bookings; rooms A–Z | O(n log n) |
-| Graph + BFS | `core/graph.py` | Suggest free rooms, nearest building first (built from the hash table and dynamic array) | O(V + E) |
+| Merge sort **(proposal)** | `core/sorting.py` | Every ordered list: by date/time, room or participants; each room's day; the next five bookings; rooms A–Z | O(m log m) for m records |
+| Graph + BFS (added) | `core/graph.py` | Other free rooms, ordered by building hops (built from the hash table and dynamic array) | O(V + E), plus O(r · k) to check r rooms |
 
-Only these are used: the four from the proposal, plus the graph and BFS for free rooms nearby. Python's
+Only these are used: the four from the proposal, plus the graph and BFS for other free rooms. Python's
 `list` is only used as a raw fixed-size block inside these classes. `dict`, `set`, `sorted()`,
 `list.sort()`, `heapq`, `bisect` and `collections` are never used for searching, sorting or indexing.
+
+## Complexity of each operation
+
+n = reservations, k = bookings in one room on one day, m = records being sorted, r = rooms checked for
+a suggestion, V/E = buildings/links.
+
+| Operation | Time |
+|---|---|
+| Append to the reservation array alone | O(1) amortised; O(n) when it resizes |
+| Hash lookup (room + date, or room code) | O(1) average; O(n) worst case |
+| Conflict scan after the hash lookup | O(k) |
+| Update the room/date index after a booking (merge sort of that day) | O(k log k) |
+| Search all reservations | O(n) |
+| Sort m search results | O(m log m) |
+| Save all reservations to JSON | O(n), assuming each record has a bounded size |
+| Next free slot in the same room (rule-checked) | O(k) |
+| Other free rooms: BFS, then rule and conflict checks | O(V + E) + O(r · k) |
+
+A confirmed booking is therefore not O(1) or just O(k) overall: it is the lookups and O(k) scan, plus
+O(k log k) to update the index and O(n) to save the file.
 
 ## Screens
 
@@ -171,9 +192,11 @@ Only these are used: the four from the proposal, plus the graph and BFS for free
 - 7:30 AM to 9:00 PM, same day, 30-minute steps; end after start.
 - Participants between 1 and the room's capacity.
 - At least 3 clear working days ahead and at most one month ahead (Sundays and holidays don't count).
+- No bookings on Sundays or holidays.
 - No classes on Tuesdays and Fridays, 5:00–6:30 PM (co-curricular hour).
 - Escaler Hall, Faura AVR and Ching Tan Room: no regular classes, at least two-thirds full.
 - No overlap with another booking in the same room; back-to-back is allowed.
+- A booking can be cancelled until it ends; after that it stays on the record.
 
 Turn rules off for testing in `cfmo_portal/settings.py`:
 `EAGLESPACE_ENFORCE_LEAD_TIME` and `EAGLESPACE_ENFORCE_SPECIAL_HALLS`.
@@ -198,14 +221,22 @@ Turn rules off for testing in `cfmo_portal/settings.py`:
 
 - **Reference numbers are array positions.** ES-0007 is index 6, so finding a reservation is O(1).
   Records are never deleted (cancelled ones are marked), so positions stay valid.
-- **Only the proposal's four, plus the graph.** The dynamic array, hash table, linear search and merge
-  sort do all the work; the graph and BFS (built from the same two structures) find free rooms nearby.
+- **Only the proposal's four, plus the graph.** The dynamic array, hash table (chaining through linked
+  lists, as the proposal says), linear search and merge sort do all the work. The graph and BFS were added
+  beyond the proposal; they are built from the same structures and suggest other free rooms.
+- **BFS orders by building hops, not distance.** Same building first, then buildings one link away, and so
+  on. Every link counts the same, and the metres in `buildings.json` aren't used, so a "1 hop" building
+  isn't always the shortest walk.
+- **Suggestions follow the booking rules.** Before a slot or room is offered, it goes through the same
+  validation as a new booking (for example, a class is never offered the Tuesday/Friday 5:00–6:30 PM
+  co-curricular hour).
 - **Each room's day stays sorted by start time.** A new booking is appended to that day's dynamic array,
   which is then merge-sorted (k is at most 27 half-hour slots, so this is cheap). The free-slot finder
   then walks the day once from the front.
 - **Rooms live in a hash table** keyed by room code, so looking one up is O(1) on average; a merge-sorted
   copy gives the A–Z list.
-- **Merge sort for every ordering.** It is stable and always O(n log n), so ties keep their order.
+- **Merge sort for every ordering.** It is stable and always O(m log m), so ties keep their order. It
+  sorts a copy, so the original array positions used by the hash table never change.
 - **One manager, one lock.** The development server handles requests on several threads, so every
   request locks the manager while it reads or changes it.
 - **The Campus Map uses Google Maps.** Picking a building drops a pin on its location in an embedded

@@ -48,7 +48,7 @@
     <div class="card__head"><h2>{% icon 'list' 18 %} Booking rules</h2></div>
     <div class="card__body">
       <ul class="rules">
-        <li><span class="rule-icon">{% icon 'calendar' 16 %}</span><div><strong>Book 3 working days ahead</strong>Sundays and holidays don't count. The earliest working day today is {{ earliest|date:"D, M j" }}. You can book up to a month ahead.</div></li>
+        <li><span class="rule-icon">{% icon 'calendar' 16 %}</span><div><strong>Book 3 working days ahead</strong>Sundays and holidays don't count, and can't be booked. The earliest working day today is {{ earliest|date:"D, M j" }}. You can book up to a month ahead.</div></li>
         <li><span class="rule-icon">{% icon 'clock' 16 %}</span><div><strong>7:30 AM to 9:00 PM</strong>Same-day bookings in 30-minute steps.</div></li>
         <li><span class="rule-icon">{% icon 'users' 16 %}</span><div><strong>Fit the room</strong>Participants can't exceed the room's capacity.</div></li>
         <li><span class="rule-icon">{% icon 'x' 16 %}</span><div><strong>No classes in the co-curricular hour</strong>Tuesdays and Fridays, 5:00–6:30 PM.</div></li>

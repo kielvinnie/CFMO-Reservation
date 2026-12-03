@@ -7,15 +7,16 @@ report without framework noise.
 
 Data structures (written by hand):
     dynamic_array.DynamicArray   - every reservation record; each room's day;
-                                   the hash table's chains; the BFS frontier
+                                   the BFS frontier
     hash_table.HashTable         - "ROOM|DATE" -> that day's bookings;
-                                   room code -> Room; the graph's adjacency list
-    graph.Graph                  - campus buildings, for "nearest free room"
+                                   room code -> Room; the graph's adjacency list.
+                                   Collisions are chained through linked lists.
+    graph.Graph                  - campus buildings, for other free rooms
 
 Algorithms:
     searching.linear_search      - searching records; the conflict check; room filters
     sorting.merge_sort           - every ordered list in the app
-    graph.Graph.bfs              - visit buildings nearest-first
+    graph.Graph.bfs              - visit buildings in order of building hops
 
 The graph and BFS are themselves built from the DynamicArray and HashTable.
 

@@ -1,5 +1,5 @@
 {
-  "note": "Campus graph. 'buildings' gives each building's full name and location (latitude, longitude) from its Google Maps place. Buildings marked 'estimated' have no Google Maps place, so their location is a best guess. 'edges' join buildings that are next to each other, with the straight-line distance in metres. Rule used to make them: two buildings within 145 m of each other are linked; any group left cut off is joined to the rest by its shortest link; an estimated building links to its two nearest buildings. Building codes must match the 'building' field in rooms.json.",
+  "note": "Campus graph. 'buildings' gives each building's full name and location (latitude, longitude) from its Google Maps place. Buildings marked 'estimated' have no Google Maps place, so their location is a best guess. 'edges' join buildings that are next to each other, with the straight-line distance in metres. Rule used to make them: two buildings within 145 m of each other are linked; any group left cut off is joined to the rest by its shortest link; an estimated building links to its two nearest buildings. The metres are kept for reference only: BFS counts every link as one hop. Building codes must match the 'building' field in rooms.json.",
   "buildings": [
     {
       "code": "Faber Hall",

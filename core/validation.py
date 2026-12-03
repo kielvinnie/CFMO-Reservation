@@ -14,7 +14,8 @@ Rules checked here (the overlap check lives in the manager):
   5. Times are on 30-minute steps.
   6. Participants are between 1 and the room's capacity.
   7. The date is at least 3 clear working days ahead and at most 1 month
-     ahead (HE reservation policy 2). Sundays and holidays are not working days.
+     ahead (HE reservation policy 2). Sundays and holidays are not working
+     days, and rooms can't be booked on them (the CFMO is closed).
   8. No classes on Tuesday or Friday, 5:00-6:30 p.m. (co-curricular hour,
      HE reservation policy 15).
   9. Escaler Hall, Faura AVR and Ching Tan Room are not for classes and need
@@ -55,6 +56,15 @@ def is_holiday(day, holidays):
 def is_working_day(day, holidays=None):
     """Sundays and holidays are not working days (Saturdays are)."""
     return day.weekday() != SUNDAY and not is_holiday(day, holidays)
+
+
+def closed_reason(day, holidays=None):
+    """Why rooms can't be booked on ``day`` ("Sunday", "a holiday"), or "" if they can."""
+    if day.weekday() == SUNDAY:
+        return "Sunday"
+    if is_holiday(day, holidays):
+        return "a holiday"
+    return ""
 
 
 def clear_working_days_between(today, target, holidays=None):
@@ -137,8 +147,10 @@ def validate_request(request, room, today, holidays=None, *,
             if day > latest:
                 problems.append(RuleViolation(
                     "date", f"You can book at most one month ahead (until {nice_date(latest)})."))
-    if is_holiday(day, holidays):
-        problems.append(RuleViolation("date", f"{nice_date(day)} is a holiday."))
+    closed = closed_reason(day, holidays)
+    if closed:
+        problems.append(RuleViolation(
+            "date", f"{nice_date(day)} is {closed}. Rooms can't be booked on Sundays or holidays."))
 
     # 8. Co-curricular hour -----------------------------------------------
     if (request.purpose == "Class" and day.weekday() in CO_CURRICULAR_DAYS

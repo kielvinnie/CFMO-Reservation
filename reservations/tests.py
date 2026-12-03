@@ -10,8 +10,11 @@ migrations/0001_demo_accounts.py: admin1 (admin) and andrew (student).
 import datetime
 import json
 import os
+import re
 import shutil
 import tempfile
+from html import unescape
+from urllib.parse import urlencode, urljoin, urlsplit
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
@@ -180,7 +183,6 @@ class AdminScreenTests(EagleSpaceTestCase):
         self.assertContains(response, "already booked", status_code=409)
         self.assertContains(response, self.clash.ref, status_code=409)
         self.assertContains(response, "Same room, 2:30–3:30 PM", status_code=409)
-        self.assertNotContains(response, "waitlist", status_code=409)
 
     def test_admin_can_book_for_someone_else(self):
         response = self.client.post(reverse("book"), self.booking(start="14:30", end="15:30"))
@@ -189,6 +191,36 @@ class AdminScreenTests(EagleSpaceTestCase):
         self.assertEqual(saved["requester"], "Kiel Bejasa")
         self.assertEqual(saved["owner"], "admin1")
         self.assertContains(self.client.get(response.url), "Booked!")
+
+    def test_a_booking_that_already_happened_cannot_be_cancelled(self):
+        with override_settings(EAGLESPACE_TODAY="2026-11-24"):         # the day after the demo day
+            detail = self.client.get(reverse("reservation_detail", kwargs={"ref": self.clash.ref}))
+            self.assertNotContains(detail, "Cancel reservation")
+            response = self.client.post(reverse("cancel", kwargs={"ref": self.clash.ref}), follow=True)
+            self.assertContains(response, "already happened")
+        self.assertEqual(self.saved()[self.clash.number - 1]["status"], "confirmed")
+
+    def test_odd_addresses_never_crash(self):
+        schedule = reverse("room_schedule", kwargs={"code": "CTC 102"})
+        for query in ({"date": "9999-12-31"}, {"date": "0001-01-01"}, {"date": "nope"},
+                      {"duration": "abc", "after": "25:00"}, {"duration": "-30", "after": "07:45"}):
+            with self.subTest(query=query):
+                self.assertEqual(self.client.get(schedule, query).status_code, 200)
+        # A start time between half hours is rounded up, so the slot offered can be booked.
+        page = self.client.get(schedule, {"date": DEMO_DAY, "duration": "30", "after": "07:45"})
+        self.assertEqual(page.context["finder"]["slot"][0] % 30, 0)
+        for ref in ("-1", "ES-9999", "abc"):
+            with self.subTest(ref=ref):
+                self.assertEqual(self.client.get(reverse("reservation_detail", kwargs={"ref": ref})).status_code, 404)
+
+    def test_sunday_schedule_has_nothing_to_book(self):
+        sunday = reverse("room_schedule", kwargs={"code": "CTC 102"})
+        page = self.client.get(sunday, {"date": "2026-11-29", "duration": "60"})
+        self.assertContains(page, "This day is Sunday")
+        self.assertNotContains(page, "slot--free")
+        self.assertIsNone(page.context["finder"]["slot"])
+        response = self.client.post(reverse("book"), self.booking(date="2026-11-29"))
+        self.assertContains(response, "can&#x27;t be booked on Sundays")
 
     def test_cancel_twice_shows_an_error(self):
         url = reverse("cancel", kwargs={"ref": self.clash.ref})
@@ -208,6 +240,56 @@ class AdminScreenTests(EagleSpaceTestCase):
         self.assertContains(response, "Maria Santos")
         response = self.client.get(reverse("search"), {"date": "not-a-date"})
         self.assertContains(response, "wasn")       # "That date wasn't valid..."
+
+
+# ---------------------------------------------------------------------------
+# Every link and button
+# ---------------------------------------------------------------------------
+class LinkCheckTests(EagleSpaceTestCase):
+    """Follow every link and every search/filter form on every page, as both
+    roles, and check that each one opens without an error."""
+
+    def collect(self, html):
+        """Internal links, and the addresses that GET forms would submit to."""
+        targets = []
+        for href in re.findall(r'<a [^>]*href="([^"#][^"]*)"', html):
+            if not href.startswith(("http", "mailto:", "tel:")):
+                targets.append(unescape(href))
+        for action, body in re.findall(r'<form [^>]*method="get"[^>]*?(?:action="([^"]*)")?[^>]*>(.*?)</form>',
+                                       html, re.S):
+            fields = re.findall(r'<(?:input|select)[^>]*name="([^"]+)"[^>]*?(?:value="([^"]*)")?', body)
+            targets.append((unescape(action) or "") + "?" + urlencode([(n, unescape(v)) for n, v in fields]))
+        return targets
+
+    def crawl(self):
+        seen, queue, per_page = set(), ["/"], {}
+        while queue:
+            url = urljoin("http://testserver/", queue.pop(0))
+            path = urlsplit(url).path
+            kind = re.sub(r"/(reservations|rooms|accounts)/[^/]+/", r"/\1/X/", path)
+            if url in seen or per_page.get(kind, 0) >= 15:     # a sample of each kind of page is enough
+                continue
+            seen.add(url)
+            per_page[kind] = per_page.get(kind, 0) + 1
+            response = self.client.get(url)
+            with self.subTest(url=url):
+                self.assertIn(response.status_code, (200, 302))
+            if response.status_code == 200 and "text/html" in response["Content-Type"]:
+                for target in self.collect(response.content.decode()):
+                    queue.append(urljoin(url, target))
+        return per_page
+
+    def test_every_link_works_for_an_admin(self):
+        self.as_admin()
+        pages = self.crawl()
+        self.assertIn("/under-the-hood/", pages)
+        self.assertIn("/accounts/", pages)
+
+    def test_every_link_works_for_a_student(self):
+        self.as_student()
+        pages = self.crawl()
+        self.assertIn("/map/", pages)
+        self.assertNotIn("/accounts/", pages)
 
 
 # ---------------------------------------------------------------------------

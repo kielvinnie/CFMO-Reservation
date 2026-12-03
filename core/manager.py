@@ -5,20 +5,32 @@ together. The Django views call only this class.
 EagleSpace uses the four from the proposal, plus a campus graph:
     DynamicArray  every reservation record; each room's bookings for a day
     HashTable     "ROOM|DATE" -> that day's bookings; room code -> Room
+                  (collisions chained through linked lists)
     Linear search searching records; the conflict check; room filters
     Merge sort    every ordered list (by time, by room, by size, upcoming)
-    Graph + BFS   free rooms in the nearest buildings when a room is taken
+    Graph + BFS   other free rooms, ordered by building hops, when a room is taken
 
-How a booking request is processed (see ``book``):
-    1. Hash table lookup of the room by its code.                     O(1) avg
-    2. Check every booking rule (validation.py).
-    3. Hash table lookup on "ROOM|DATE" returns that day's k bookings. O(1) avg
-    4. Linear search over those k bookings for an overlap.            O(k)
-    5a. No overlap: append the record to the dynamic array            O(1) amortised
-        and merge-sort the room's day back into time order.            O(k log k)
-    5b. Overlap: report the clashing booking, the next free slot in
-        the same room (a linear walk along the sorted day) and up to
-        three free rooms in the nearest buildings (BFS over the graph).
+How a booking request is processed (see ``book``), with n reservations and
+k bookings in the requested room on the requested day:
+    1. Hash table lookup of the room by its code.                O(1) average
+    2. Check every booking rule (validation.py).                 O(1)
+    3. Hash table lookup on "ROOM|DATE" -> that day's k bookings. O(1) average, O(n) worst
+    4. Linear search over those k bookings for an overlap.       O(k)
+    5a. No overlap:
+        - append the record to the dynamic array                 O(1) amortised, O(n) on a resize
+        - add its position to the room's day and merge-sort the
+          day back into time order (hash-table index update)     O(k log k)
+        The web layer then saves every reservation to JSON:      O(n)
+    5b. Overlap: report the clashing booking, plus suggestions that pass
+        every booking rule:
+        - the next free slot in the same room (linear walk of the sorted
+          day, repeated for at most 27 half-hour starts)          O(k)
+        - up to three other rooms, fewest building hops first:
+          BFS O(V + E), then a rule check and conflict check
+          for each of the r rooms looked at                       O(r * k)
+
+So booking is not O(1) or just O(k) overall: a confirmed booking costs
+O(k log k) for the index plus O(n) to save the file.
 """
 
 import datetime
@@ -27,10 +39,10 @@ from .counter import OpCounter, tick
 from .dynamic_array import DynamicArray
 from .graph import Graph
 from .hash_table import HashTable
-from .models import CANCELLED, CONFIRMED, Building, Reservation
+from .models import CANCELLED, CONFIRMED, BookingRequest, Building, Reservation
 from .searching import linear_search, linear_search_first
 from .sorting import merge_sort
-from .timeutil import CLOSING, OPENING, overlaps, span
+from .timeutil import CLOSING, OPENING, SLOT, overlaps, span
 from .validation import validate_request
 
 SORT_ORDERS = (
@@ -64,7 +76,7 @@ class ConflictCheck:
 
 
 class Suggestion:
-    """A free alternative room and how many buildings away it is."""
+    """A free alternative room and how many building hops (graph links) away it is."""
 
     __slots__ = ("room", "hops")
 
@@ -172,8 +184,12 @@ class ReservationManager:
     @staticmethod
     def parse_ref(text):
         """Turn "ES-0007", "es7" or "7" into the number 7 (None if invalid)."""
-        cleaned = str(text).strip().upper().replace("ES", "").replace("-", "").strip()
-        return int(cleaned) if cleaned.isdigit() else None
+        cleaned = str(text).strip().upper()
+        if cleaned.startswith("ES"):
+            cleaned = cleaned[2:]
+            if cleaned.startswith("-"):
+                cleaned = cleaned[1:]
+        return int(cleaned) if cleaned.isascii() and cleaned.isdigit() else None
 
     def get(self, ref):
         """Fetch a reservation by reference in O(1): ES-0007 is array index 6."""
@@ -305,26 +321,70 @@ class ReservationManager:
             return cursor, cursor + duration
         return None
 
-    def suggest_same_room(self, room_code, date, start, end):
-        """Next free slot of the same length: later that day first, else earlier."""
-        duration = end - start
-        return (self.next_free_slot(room_code, date, duration, start)
-                or self.next_free_slot(room_code, date, duration, OPENING))
+    def _allowed(self, request, room, start, end, today):
+        """Would ``request``, moved to ``room`` at ``start``-``end``, pass every booking rule?
 
-    def suggest_alternatives(self, room_code, date, start, end, participants, purpose="", limit=3):
-        """Free rooms that fit the group, nearest building first (BFS)."""
+        Suggestions go through the same validation as a new booking, so the
+        system never offers a slot it would then refuse (for example a class
+        during the Tuesday/Friday co-curricular hour). O(1).
+        """
+        candidate = BookingRequest(room.code, request.date, start, end, request.requester,
+                                   request.participants, request.purpose, request.organization,
+                                   request.title, request.owner)
+        problems = validate_request(candidate, room, today, self.holidays,
+                                    enforce_lead_time=self.enforce_lead_time and today is not None,
+                                    enforce_special_halls=self.enforce_special_halls)
+        return len(problems) == 0
+
+    def suggest_same_room(self, request, today=None):
+        """The next slot of the same length in the same room that passes every rule.
+
+        Later that day first, then earlier. Each candidate comes from
+        ``next_free_slot`` (a linear walk of the room's day, O(k)); a candidate
+        that breaks a rule is skipped and the walk resumes half an hour later.
+        There are at most 27 half-hour starts in a day, so this is O(k) per
+        candidate and O(27k) = O(k) overall. Returns (start, end) or None.
+        """
+        room = self.find_room(request.room, record=False)
+        if room is None:
+            return None
+        duration = request.end - request.start
+        for first, last in ((request.start, CLOSING), (OPENING, request.start)):
+            cursor = first
+            while cursor < last:
+                slot = self.next_free_slot(room.code, request.date, duration, cursor)
+                if slot is None or slot[0] >= last:
+                    break
+                if self._allowed(request, room, slot[0], slot[1], today):
+                    return slot
+                cursor = slot[0] + SLOT
+        return None
+
+    def suggest_alternatives(self, request, today=None, limit=3):
+        """Up to ``limit`` other rooms free at the same time, fewest building hops first.
+
+        BFS over the campus graph lists buildings by the number of links
+        (hops) from the requested room's building: its own building first
+        (0 hops), then its neighbours (1 hop), and so on. This is the order of
+        hops, not of metres or walking time. BFS itself is O(V + E).
+
+        Each room in those buildings is then checked: it must pass every
+        booking rule (capacity, special halls, ...) and have no overlapping
+        booking (hash lookup + linear search, O(k)). With r rooms checked,
+        the whole search is O(V + E + r * k).
+        """
         suggestions = DynamicArray()
-        origin = self.find_room(room_code, record=False)
+        origin = self.find_room(request.room, record=False)
         if origin is None:
             return suggestions
         for building, hops in self.campus.bfs(origin.building):
             for room in self.rooms_by_building.get(building, DynamicArray()):
-                if room.code == origin.code or room.capacity < participants:
+                if room.code == origin.code:
                     continue
-                if self.enforce_special_halls and room.special and (
-                        purpose == "Class" or participants < -(-2 * room.capacity // 3)):
+                if not self._allowed(request, room, request.start, request.end, today):
                     continue
-                if self.check_conflict(room.code, date, start, end, record=False).conflict is None:
+                if self.check_conflict(room.code, request.date, request.start, request.end,
+                                       record=False).conflict is None:
                     suggestions.append(Suggestion(room, hops))
                     if len(suggestions) == limit:
                         return suggestions
@@ -451,7 +511,12 @@ class ReservationManager:
         )
 
     def _append(self, request, created_at):
-        """Store a new confirmed record and index it. O(1) amortised + O(k)."""
+        """Store a new confirmed record and index it.
+
+        Appending to the dynamic array is O(1) amortised (O(n) when it has to
+        double); updating the hash-table index merge-sorts the room's day,
+        O(k log k). Total: O(k log k) amortised.
+        """
         if request.room:
             room = self.find_room(request.room, record=False)
             if room is not None:
@@ -471,9 +536,8 @@ class ReservationManager:
         if check.conflict is not None:
             return BookingResult(
                 "conflict", request, check=check,
-                next_free=self.suggest_same_room(room.code, request.date, request.start, request.end),
-                alternatives=self.suggest_alternatives(room.code, request.date, request.start, request.end,
-                                                       request.participants, request.purpose),
+                next_free=self.suggest_same_room(request, today),
+                alternatives=self.suggest_alternatives(request, today),
             )
         record = self._append(request, now or self.now_text())
         return BookingResult("confirmed", request, reservation=record, check=check)
