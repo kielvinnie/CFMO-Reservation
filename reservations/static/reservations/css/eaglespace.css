@@ -601,9 +601,30 @@ body:not(.is-admin) .legend .l-booked { background: repeating-linear-gradient(13
 /* -------------------------------------------------------------- sign in */
 .login-page {
   background: var(--ateneo-blue);
-  background-image: linear-gradient(160deg, #001196 0%, #000a5c 100%);
+  background-image:
+    radial-gradient(1400px 520px at 100% 0, rgba(255,255,255,.12), transparent 60%),
+    linear-gradient(160deg, #001196 0%, #000a5c 100%);
+  position: relative;
+  overflow-x: hidden;
 }
-.login-main { flex: 1; display: grid; place-items: center; padding: 40px 20px; }
+/* The same soft rings as the dashboard banner, sized for the whole page. */
+.login-page::before, .login-page::after {
+  content: "";
+  position: fixed;
+  border-radius: 50%;
+  pointer-events: none;
+}
+.login-page::before {
+  right: -180px; top: -220px;
+  width: 760px; height: 760px;
+  border: 90px solid rgba(255,255,255,.06);
+}
+.login-page::after {
+  left: -160px; bottom: -260px;
+  width: 560px; height: 560px;
+  border: 70px solid rgba(255,255,255,.045);
+}
+.login-main { flex: 1; display: grid; place-items: center; padding: 40px 20px; position: relative; z-index: 1; }
 .login-brand { display: flex; align-items: center; gap: 10px; margin-bottom: 26px; }
 .login-brand .brand__mark { background: var(--ateneo-blue); color: var(--white); }
 .login-brand strong { font-size: 19px; font-weight: 600; color: var(--blue-900); letter-spacing: -.01em; }
