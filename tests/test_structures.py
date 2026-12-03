@@ -212,23 +212,36 @@ class GraphTests(unittest.TestCase):
     def test_bfs_from_unknown_vertex_is_empty(self):
         self.assertEqual(len(Graph().bfs("Nowhere")), 0)
 
-    def test_shortest_path_goes_through_the_fewest_buildings(self):
+    def test_shortest_path_takes_the_shortest_walk(self):
         graph = Graph()
-        for u, v in (("CTC", "SOM"), ("SOM", "Faber"), ("CTC", "Berchmans"), ("Berchmans", "Kostka"),
-                     ("Kostka", "Gonzaga"), ("Faber", "Leong"), ("Leong", "Gonzaga")):
-            graph.add_edge(u, v)
-        # Two ways from CTC to Gonzaga: via Berchmans and Kostka (3 walks) or via SOM, Faber, Leong (4).
-        self.assertEqual(list(graph.shortest_path("CTC", "Gonzaga")), ["CTC", "Berchmans", "Kostka", "Gonzaga"])
-        self.assertEqual(list(graph.shortest_path("Gonzaga", "CTC")), ["Gonzaga", "Kostka", "Berchmans", "CTC"])
-        self.assertEqual(list(graph.shortest_path("SOM", "SOM")), ["SOM"])
+        for u, v, metres in (("CTC", "SOM", 40), ("SOM", "Faura", 130), ("CTC", "SEC", 75),
+                             ("SEC", "Schmitt", 105), ("Schmitt", "Faura", 60), ("CTC", "Faura", 300)):
+            graph.add_edge(u, v, metres)
+        # CTC-Faura directly is 300 m; via SOM it's 170 m; via SEC and Schmitt it's 240 m.
+        route, metres = graph.shortest_path("CTC", "Faura")
+        self.assertEqual(list(route), ["CTC", "SOM", "Faura"])
+        self.assertEqual(metres, 170)
+        route, metres = graph.shortest_path("Faura", "CTC")
+        self.assertEqual(list(route), ["Faura", "SOM", "CTC"])
+        self.assertEqual(graph.shortest_path("SOM", "SOM")[1], 0)
+        self.assertEqual(list(graph.shortest_path("SOM", "SOM")[0]), ["SOM"])
+
+    def test_fewer_buildings_is_not_always_shorter(self):
+        graph = Graph()
+        graph.add_edge("A", "D", 500)                     # one long hop
+        graph.add_edge("A", "B", 100)
+        graph.add_edge("B", "C", 100)
+        graph.add_edge("C", "D", 100)                     # three short hops: 300 m
+        self.assertEqual(list(graph.shortest_path("A", "D")[0]), ["A", "B", "C", "D"])
+        self.assertEqual(graph.weight("D", "A"), 500)
 
     def test_shortest_path_when_there_is_no_route(self):
         graph = Graph()
         graph.add_edge("A", "B")
         graph.add_vertex("Island")
-        self.assertEqual(len(graph.shortest_path("A", "Island")), 0)
-        self.assertEqual(len(graph.shortest_path("A", "Nowhere")), 0)
-
+        self.assertIsNone(graph.shortest_path("A", "Island")[1])
+        self.assertEqual(len(graph.shortest_path("A", "Island")[0]), 0)
+        self.assertEqual(len(graph.shortest_path("A", "Nowhere")[0]), 0)
 
 if __name__ == "__main__":
     unittest.main()

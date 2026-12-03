@@ -165,10 +165,11 @@
         <tr><td>Binary search</td><td>Next free slot; conflict check comparison</td><td><span class="bigO">O(log k)</span></td><td><span class="bigO">O(1)</span></td></tr>
         <tr><td>Insertion sort pass</td><td>Keep each room's day in order</td><td><span class="bigO">O(k)</span></td><td><span class="bigO">O(1)</span></td></tr>
         <tr><td>Quicksort</td><td>Sort by participants</td><td><span class="bigO">O(n log n)</span> avg, <span class="bigO">O(n²)</span> worst</td><td><span class="bigO">O(log n)</span></td></tr>
-        <tr><td>Queue · Stack</td><td>BFS frontier · reversing a map route</td><td><span class="bigO">O(1)</span> per operation</td><td><span class="bigO">O(n)</span></td></tr>
+        <tr><td>Queue · Stack</td><td>BFS frontier · putting a Dijkstra route in order</td><td><span class="bigO">O(1)</span> per operation</td><td><span class="bigO">O(n)</span></td></tr>
         <tr><td>Min-heap</td><td>Next five bookings</td><td><span class="bigO">O(n)</span> build, <span class="bigO">O(log n)</span> pop</td><td><span class="bigO">O(n)</span></td></tr>
         <tr><td>Binary search tree</td><td>Room directory</td><td><span class="bigO">O(log r)</span> search (balanced)</td><td><span class="bigO">O(r)</span></td></tr>
         <tr><td>Graph + BFS</td><td>Nearest free room</td><td><span class="bigO">O(V + E)</span></td><td><span class="bigO">O(V + E)</span></td></tr>
+        <tr><td>Dijkstra (MinHeap + Stack)</td><td>Shortest walk between two buildings (Campus Map)</td><td><span class="bigO">O((V + E) log V)</span></td><td><span class="bigO">O(V)</span></td></tr>
       </tbody>
     </table>
   </div>

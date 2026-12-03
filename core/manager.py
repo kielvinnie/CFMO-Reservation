@@ -101,7 +101,7 @@ class Metrics:
         self.conflict = None        # ConflictCheck
         self.room_lookup = None     # (code, comparisons, found?)
         self.upcoming = None        # (heap size, comparisons)
-        self.route = None           # (from, to, buildings on the route, neighbour checks)
+        self.route = None           # (from, to, buildings on the route, edges relaxed)
 
 
 # ---------------------------------------------------------------------------
@@ -147,8 +147,8 @@ class ReservationManager:
         self.campus = Graph()
         for building in self.rooms_by_building.keys():
             self.campus.add_vertex(building)
-        for u, v in building_edges:
-            self.campus.add_edge(u, v)
+        for edge in building_edges:
+            self.campus.add_edge(*edge)          # (u, v) or (u, v, metres)
 
         self.places = HashTable(32)              # building code -> Building (name, map position)
         self.metrics = Metrics()
@@ -441,11 +441,14 @@ class ReservationManager:
         return self.places.get(code) or Building(code)
 
     def route(self, start, goal):
-        """Fewest-buildings route between two buildings (BFS + Stack). O(V + E)."""
+        """Shortest walk between two buildings (Dijkstra + MinHeap + Stack).
+
+        Returns (route, metres). O((V + E) log V).
+        """
         counter = OpCounter()
-        path = self.campus.shortest_path(start, goal, counter)
+        path, metres = self.campus.shortest_path(start, goal, counter)
         self.metrics.route = (start, goal, len(path), counter.count)
-        return path
+        return path, metres
 
     # =============================================================== commands
     def _validate(self, request, today):

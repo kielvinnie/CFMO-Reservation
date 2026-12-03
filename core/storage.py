@@ -61,7 +61,8 @@ def load_rooms(data_dir):
 
 def load_edges(data_dir):
     data = read_json(os.path.join(data_dir, BUILDINGS_FILE), default={}) or {}
-    return DynamicArray.from_iterable((pair[0], pair[1]) for pair in data.get("edges", []))
+    # Each edge is [building, building] or [building, building, metres].
+    return DynamicArray.from_iterable(tuple(edge[:3]) for edge in data.get("edges", []))
 
 
 def load_buildings(data_dir):

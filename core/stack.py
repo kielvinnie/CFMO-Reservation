@@ -1,8 +1,8 @@
 """
 LIFO stack (last in, first out).
 
-Used by Graph.shortest_path on the Campus Map page: the route between two
-buildings is found goal-first, so each step is pushed onto a stack and popped
+Used by Graph.shortest_path (Dijkstra) on the Campus Map page: the route
+between two buildings is found goal-first, so each step is pushed onto a stack and popped
 off again to read the route from start to goal.
 """
 

@@ -23,7 +23,7 @@ Algorithms:
     sorting.quick_sort           - sort results by number of participants
     sorting.bubble_sort / selection_sort / insertion_sort - benchmark baselines
     graph.Graph.bfs              - visit buildings nearest-first
-    graph.Graph.shortest_path    - fewest-buildings route between two buildings
+    graph.Graph.shortest_path    - Dijkstra: shortest walk between two buildings
 
 Python's built-in list is used only as a raw fixed-size block inside these
 classes. ``dict``, ``set``, ``sorted()``, ``list.sort()``, ``heapq``, ``bisect``

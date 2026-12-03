@@ -98,6 +98,7 @@
             {% endfor %}
           </ol>
           {% if walking_url %}
+            <p class="muted" style="font-size: 13px; margin: -2px 0 12px">About {{ metres }} m, roughly {{ minutes }} minute{{ minutes|pluralize }} on foot. Distances are straight lines between buildings.</p>
             <a class="btn btn--secondary" style="width: 100%; justify-content: center" href="{{ walking_url }}" target="_blank" rel="noopener">{% icon 'route' 16 %} Walking directions in Google Maps {% icon 'external' 14 %}</a>
           {% else %}
             <p class="muted" style="font-size: 13px">You're already there.</p>

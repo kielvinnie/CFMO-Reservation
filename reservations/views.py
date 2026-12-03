@@ -452,7 +452,7 @@ def campus_map(request):
         codes = merge_sort(m.buildings(), key=lambda code: m.building(code).name.casefold())  # A-Z by full name
         if selected and not m.campus.has_vertex(selected):
             selected = ""
-        route = m.route(start, goal) if start and goal else DynamicArray()   # BFS + Stack
+        route, metres = m.route(start, goal) if start and goal else (DynamicArray(), None)   # Dijkstra
         steps = [m.building(code) for code in route]
 
         buildings = []
@@ -481,7 +481,8 @@ def campus_map(request):
 
     return render(request, "reservations/campus_map.html", {
         "buildings": buildings, "detail": detail, "selected": selected,
-        "start": start, "goal": goal, "steps": steps, "walking_url": walking_url,
+        "start": start, "goal": goal, "steps": steps, "walking_url": walking_url, "metres": metres,
+        "minutes": max(1, round(metres / 80)) if metres else 0,         # about 80 m a minute on foot
         "no_route": bool(start and goal and not len(route)), "choices": choices,
         "embed_url": _map_embed_url(focus), "focus": focus, "orsem_url": ORSEM_MAP_URL,
     })

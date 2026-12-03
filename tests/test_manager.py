@@ -272,10 +272,36 @@ class StorageTests(unittest.TestCase):
         self.assertEqual(m.building("Unknown").name, "Unknown")          # falls back to the code
         for code in m.buildings():                                        # every building has a place
             self.assertIsNotNone(m.places.get(code), code)
-        route = m.route("CTC", "Faber Hall")
+        route, metres = m.route("CTC", "Faber Hall")
         self.assertEqual(route[0], "CTC")
         self.assertEqual(route[len(route) - 1], "Faber Hall")
         self.assertEqual(m.metrics.route[2], len(route))
+        self.assertGreater(metres, 0)
+
+    def test_every_route_on_campus_makes_sense(self):
+        """With the real data: every pair is connected, and no route is a long detour.
+
+        The route can't be shorter than the straight line from start to goal,
+        and it should never be more than 1.6 times that line.
+        """
+        import math
+        m, _ = storage.build_manager(self.folder)
+
+        def straight(a, b):
+            pa, pb = m.building(a), m.building(b)
+            x = math.radians(pb.lng - pa.lng) * math.cos(math.radians((pa.lat + pb.lat) / 2))
+            return 6371000 * math.hypot(x, math.radians(pb.lat - pa.lat))
+
+        codes = m.buildings()
+        for a in codes:
+            for b in codes:
+                if a == b:
+                    continue
+                route, metres = m.route(a, b)
+                with self.subTest(start=a, goal=b):
+                    self.assertGreater(len(route), 1)
+                    self.assertGreaterEqual(metres + 2, straight(a, b))
+                    self.assertLessEqual(metres, 1.6 * straight(a, b) + 40)
 
     def test_older_files_still_load(self):
         # Version 1 files had no owners and could hold waitlists; both are handled.
